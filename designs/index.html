@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NookClock · 时钟预设选型</title>
+<style>
+@font-face {
+  font-family: "Nook Orbitron";
+  src: url("../third party-font/Orbitron/static/Orbitron-Black.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nook Monocraft";
+  src: url("../third party-font/Monocraft-ttf/Monocraft-ttf/weights/Monocraft-Black.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nook Maple Mono";
+  src: url("../third party-font/MapleMono-TTF/MapleMono-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+:root { color-scheme: dark; font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif; background: #0c0c0c; color: #f5f5f5; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; background: #0c0c0c; }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 28px 36px 22px; background: rgba(12,12,12,.94); border-bottom: 1px solid #242424; backdrop-filter: blur(12px); }
+h1 { margin: 0; font-size: clamp(22px, 3vw, 36px); font-weight: 650; letter-spacing: -.04em; }
+header p { margin: 8px 0 0; color: #999; font-size: 13px; }
+.legend { color: #aaa; font: 12px Consolas, monospace; white-space: nowrap; }
+main { padding: 28px 36px 48px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 26px 20px; }
+.card { min-width: 0; cursor: pointer; }
+.shot { position: relative; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 18px; background: #181818; outline: 1px solid #262626; transition: transform .18s ease, outline-color .18s ease; }
+.card:hover .shot, .card:focus .shot { transform: translateY(-3px); outline-color: #888; }
+.card:focus { outline: none; }
+canvas { display: block; width: 100%; height: 100%; }
+.meta { display: flex; align-items: baseline; gap: 10px; padding: 12px 4px 0; }
+.number { color: #777; font: 12px Consolas, monospace; }
+.name { font-size: 15px; font-weight: 600; }
+.kind { margin-left: auto; color: #777; font-size: 11px; }
+.modal { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgba(0,0,0,.9); }
+.modal[hidden] { display: none; }
+.dialog { width: min(1280px, 96vw); max-height: 96vh; overflow: auto; }
+.preview-wrap { overflow: hidden; border-radius: 24px; background: #111; aspect-ratio: 16 / 9; }
+.preview-wrap canvas { width: 100%; height: 100%; }
+.preview-meta { display: flex; align-items: center; gap: 16px; padding: 18px 2px 0; }
+.preview-title { min-width: 0; }
+.preview-title h2 { margin: 0; font-size: 22px; }
+.preview-title p { margin: 6px 0 0; color: #999; font-size: 13px; }
+.actions { display: flex; gap: 8px; margin-left: auto; }
+button { appearance: none; border: 0; border-radius: 999px; padding: 11px 18px; background: #252525; color: #fff; font: 14px inherit; cursor: pointer; }
+button:hover { background: #383838; }
+button.primary { background: #fff; color: #000; }
+button.primary:hover { background: #ddd; }
+.hint { margin: 0 0 20px; color: #888; font-size: 13px; }
+@media (max-width: 700px) { header { padding: 20px; } main { padding: 20px; } .legend { display: none; } .preview-meta { flex-wrap: wrap; } .actions { margin-left: 0; width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>NookClock / 预设选型</h1><p>22 款横屏 16:9 · 系统字体 + 本地字体库 · 无网络资源 · 缩略图静态渲染</p></div>
+  <div class="legend">CLICK TO PREVIEW · ESC TO CLOSE</div>
+</header>
+<main>
+  <p class="hint">点击任意预设查看实时效果。参考 02 的橙色秒数会在 60 个字符单元中逐秒移动；缩略图固定为 02:20:19，便于横向比较。</p>
+  <section class="grid" id="grid" aria-label="时钟预设列表"></section>
+</main>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="previewName">
+  <div class="dialog">
+    <div class="preview-wrap"><canvas id="preview" width="1280" height="720"></canvas></div>
+    <div class="preview-meta">
+      <div class="preview-title"><h2 id="previewName"></h2><p id="previewDescription"></p></div>
+      <div class="actions">
+        <button id="previous" aria-label="上一款">←</button><button id="next" aria-label="下一款">→</button>
+        <button id="download" class="primary">导出 PNG</button><button id="close">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+const SANS = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
+const LIGHT = '"Segoe UI Light", "Helvetica Neue", Arial, sans-serif';
+const MONO = '"Cascadia Mono", Consolas, "Liberation Mono", monospace';
+const SERIF = 'Georgia, "Times New Roman", serif';
+const WIDE = '"Arial Black", "Segoe UI Black", Arial, sans-serif';
+const ORBITRON = '"Nook Orbitron", "Arial Black", Arial, sans-serif';
+const MONOCRAFT = '"Nook Monocraft", Consolas, monospace';
+const MAPLE_MONO = '"Nook Maple Mono", "Microsoft YaHei", sans-serif';
+const presets = [
+  {id:1,name:'宽体堆叠',kind:'参考 01',bg:'暖灰 #E8E8E4',description:'本地 Orbitron Black 顶满三行并裁掉底部 45%，小时和秒向下滚动、分钟向上滚动。'},
+  {id:2,name:'ASCII 秒矩阵',kind:'参考 02',bg:'炭黑 #101010',description:'Monocraft Black 组成 5×12 矩阵，白点构成当前时分，橙色单元逐秒跳转。'},
+  {id:3,name:'瑞士极简',kind:'原创',bg:'雾白 #F4F4F1',description:'Maple Mono 大数字、非对称日期和极小秒数，保留最大面积留白。'},
+  {id:4,name:'翻页卡片',kind:'原创',bg:'纯黑 #111111',description:'每位数字都有独立翻页卡，中央细线模拟机械翻页钟。'},
+  {id:5,name:'点阵 LED',kind:'原创',bg:'黑色 #050505',description:'5×7 圆点像素组成时分秒，低亮未点亮单元保留屏幕纹理。'},
+  {id:6,name:'滚动里程',kind:'原创',bg:'纸白 #F2F2EF',description:'每位数字带前后值的滚动刻度感，像机械里程表。'},
+  {id:7,name:'构成主义',kind:'原创',bg:'白色 #FFFFFF',description:'错位小时与分钟、实心秒数标签，形成强烈的平面构成。'},
+  {id:8,name:'空心巨字',kind:'原创',bg:'深黑 #111111',description:'只描绘数字轮廓，日期和秒数使用实心小字。'},
+  {id:9,name:'终端光标',kind:'原创',bg:'终端黑 #070B08',description:'等宽绿色字符、命令行提示和轻微扫描线。'},
+  {id:10,name:'打字机',kind:'原创',bg:'旧纸 #EEEAE0',description:'Courier 等宽字体与旧纸色，模拟桌面打字机输出。'},
+  {id:11,name:'日出',kind:'原创',bg:'暖橙渐变',description:'暖色天空、半圆太阳和高对比白色时间。'},
+  {id:12,name:'午夜星图',kind:'原创',bg:'深蓝渐变',description:'深蓝夜空、稀疏星点与冷白等宽数字。'},
+  {id:13,name:'森林',kind:'原创',bg:'深绿渐变',description:'森林绿背景、衬线数字和极简竖向枝干。'},
+  {id:14,name:'纸上经典',kind:'原创',bg:'米色 #E8DDC9',description:'Georgia 衬线大数字，搭配圆形秒盘。'},
+  {id:15,name:'霓虹网格',kind:'原创',bg:'深紫 #090016',description:'青紫霓虹、低亮透视网格与发光秒数。'},
+  {id:16,name:'秒数主角',kind:'原创',bg:'炭黑 #0A0A0A',description:'将秒数放大为视觉中心，时分缩小到顶部。'},
+  {id:17,name:'车站侧栏',kind:'原创',bg:'灰白 #F3F3F0',description:'黑色侧栏与右侧宽体时间，带公共交通信息感。'},
+  {id:18,name:'LCD 段码',kind:'原创',bg:'液晶绿 #C8D1B8',description:'真实七段几何图形，带未点亮段码残影。'},
+  {id:19,name:'秒针轨道',kind:'原创',bg:'浅灰 #F5F5F5',description:'时间位于轨道中心，秒数转化为圆环进度。'},
+  {id:20,name:'三枚胶囊',kind:'原创',bg:'中灰 #DEDEDE',description:'小时、分钟、秒各自独立胶囊，标签与数字层级明确。'},
+  {id:21,name:'到站信息',kind:'原创',bg:'纯黑 #111111',description:'琥珀色车站信息屏，时间、日期和秒数按层级排布。'},
+  {id:22,name:'焦点拼版',kind:'原创',bg:'灰白 #F5F5F2',description:'超大小时与反白分钟色块拼接，形成高对比视觉焦点。'}
+];
+const DIGITS_3X5 = {
+  '0':['111','101','101','101','111'], '1':['010','110','010','010','111'],
+  '2':['111','001','111','100','111'], '3':['111','001','111','001','111'],
+  '4':['101','101','111','001','001'], '5':['111','100','111','001','111'],
+  '6':['111','100','111','101','111'], '7':['111','001','001','001','001'],
+  '8':['111','101','111','101','111'], '9':['111','101','111','001','111']
+};
+const DIGITS_5X7 = {
+  '0':['01110','11011','11011','11011','11011','11011','01110'],
+  '1':['00100','01100','00100','00100','00100','00100','01110'],
+  '2':['01110','11011','00011','00110','01100','11000','11111'],
+  '3':['11110','00011','00011','01110','00011','00011','11110'],
+  '4':['11011','11011','11011','11111','00011','00011','00011'],
+  '5':['11111','11000','11000','11110','00011','00011','11110'],
+  '6':['01110','11000','11000','11110','11011','11011','01110'],
+  '7':['11111','00011','00011','00110','00110','01100','01100'],
+  '8':['01110','11011','11011','01110','11011','11011','01110'],
+  '9':['01110','11011','11011','01111','00011','00011','01110']
+};
+const SEGMENTS = {
+  '0':'ab cdef'.replace(/ /g,''), '1':'bc', '2':'abdeg', '3':'abcdg', '4':'bcfg',
+  '5':'acdfg', '6':'acdefg', '7':'abc', '8':'abcdefg', '9':'abcdfg'
+};
+function parts(date) {
+  const p = n => String(n).padStart(2,'0');
+  return {h:p(date.getHours()),m:p(date.getMinutes()),s:p(date.getSeconds()),year:date.getFullYear(),month:date.getMonth()+1,day:date.getDate(),week:'星期' + '日一二三四五六'[date.getDay()]};
+}
+function font(ctx,size,family=SANS,weight=400,style='normal') { ctx.font = `${style} ${weight} ${size}px ${family}`; }
+function text(ctx,value,x,y,size,color,options={}) {
+  ctx.save(); font(ctx,size,options.family||SANS,options.weight||400,options.style||'normal');
+  ctx.fillStyle=color; ctx.textAlign=options.align||'center'; ctx.textBaseline=options.baseline||'middle';
+  if(options.shadow) { ctx.shadowColor=options.shadow; ctx.shadowBlur=options.blur||16; }
+  ctx.fillText(String(value),x,y); ctx.restore();
+}
+function fit(ctx,value,maxWidth,startSize,family=SANS,weight=400) {
+  font(ctx,startSize,family,weight); return Math.min(startSize,startSize*maxWidth/Math.max(1,ctx.measureText(String(value)).width));
+}
+function roundRect(ctx,x,y,w,h,r) {
+  const radius=Math.min(r,w/2,h/2); ctx.beginPath(); ctx.moveTo(x+radius,y); ctx.lineTo(x+w-radius,y);
+  ctx.quadraticCurveTo(x+w,y,x+w,y+radius); ctx.lineTo(x+w,y+h-radius); ctx.quadraticCurveTo(x+w,y+h,x+w-radius,y+h);
+  ctx.lineTo(x+radius,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-radius); ctx.lineTo(x,y+radius); ctx.quadraticCurveTo(x,y,x+radius,y); ctx.closePath();
+}
+function fillRound(ctx,x,y,w,h,r,color) { ctx.fillStyle=color; roundRect(ctx,x,y,w,h,r); ctx.fill(); }
+function line(ctx,x1,y1,x2,y2,color,width=1) { ctx.strokeStyle=color; ctx.lineWidth=width; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); }
+function background(ctx,color) { ctx.fillStyle=color; ctx.fillRect(0,0,1280,720); }
+function gradient(ctx,stops) {
+  const g=ctx.createLinearGradient(0,0,1280,720); stops.forEach(([at,color])=>g.addColorStop(at,color)); return g;
+}
+const wideStackRows=[
+  {key:'h',label:'h',color:'#b9b9b4',direction:1,duration:520,current:null,previous:null,start:0},
+  {key:'m',label:'min',color:'#858581',direction:-1,duration:460,current:null,previous:null,start:0},
+  {key:'s',label:'sec',color:'#050505',direction:1,duration:360,current:null,previous:null,start:0}
+];
+function resetWideStack(p){wideStackRows.forEach(row=>{row.current=p[row.key];row.previous=null;row.start=0;});}
+function drawWideNumber(ctx,value,rowIndex,color,offset=0){
+  const rowHeight=240,fontSize=320,top=rowIndex*rowHeight;ctx.save();ctx.beginPath();ctx.rect(0,top,1280,rowHeight);ctx.clip();
+  font(ctx,fontSize,ORBITRON,900);const metrics=ctx.measureText(value);const ascent=metrics.actualBoundingBoxAscent||fontSize*.76;const descent=metrics.actualBoundingBoxDescent||fontSize*.04;
+  const targetHeight=rowHeight/.55;const yScale=targetHeight/(ascent+descent);const xScale=720/Math.max(1,metrics.width);
+  ctx.translate(640,top+offset);ctx.scale(xScale,yScale);ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(value,0,ascent);ctx.restore();
+}
+function drawWideStack(ctx,p,animate=false) {
+  background(ctx,'#e8e8e4');const now=performance.now();
+  wideStackRows.forEach((row,i)=>{
+    const value=p[row.key];
+    if(!animate){drawWideNumber(ctx,value,i,row.color);return;}
+    if(row.current===null){row.current=value;row.previous=null;row.start=now;}
+    if(row.current!==value){row.previous=row.current;row.current=value;row.start=now;}
+    const progress=row.previous===null?1:Math.min(1,(now-row.start)/row.duration);
+    if(progress<1){const eased=1-Math.pow(1-progress,3);drawWideNumber(ctx,row.previous,i,row.color,row.direction*eased*240);drawWideNumber(ctx,value,i,row.color,-row.direction*(1-eased)*240);}
+    else{row.previous=null;drawWideNumber(ctx,value,i,row.color);}
+  });
+  wideStackRows.forEach((row,i)=>{if(i)line(ctx,0,i*240,1280,i*240,'#f7f7f4',2);text(ctx,row.label,1190,i*240+38,26,row.color,{family:MONO,weight:400});});
+}
+function drawAsciiMatrix(ctx,p) {
+  background(ctx,'#101010');
+  const digits=(p.h+p.m).split(''); const second=Number(p.s); const cellW=78,cellH=70,startX=171,startY=185;
+  for(let col=0;col<12;col++) for(let row=0;row<5;row++) {
+    const value=col*5+row; const digitIndex=Math.floor(col/3); const lit=DIGITS_3X5[digits[digitIndex]][row][col%3]==='1';
+    const active=value===second; const groupGap=Math.floor(col/3)*16; const x=startX+col*cellW+groupGap,y=startY+row*cellH;
+    text(ctx,String(value).padStart(2,'0'),x,y,34,active?'#ff8a18':lit?'#efefec':'#303030',{family:MONOCRAFT,weight:900});
+  }
+  line(ctx,650,142,650,548,'#e8e8e4',3);
+}
+const renderers={1:drawWideStack,2:drawAsciiMatrix};
+
+function drawSwiss(ctx,p) {
+  background(ctx,'#f4f4f1'); text(ctx,'NOOK / LOCAL TIME',58,52,18,'#111',{family:MAPLE_MONO,align:'left'});
+  text(ctx,`${p.year}.${String(p.month).padStart(2,'0')}.${String(p.day).padStart(2,'0')}  ${p.week}`,1220,52,18,'#555',{family:MAPLE_MONO,align:'right'});
+  const value=`${p.h}:${p.m}`; const size=fit(ctx,value,1120,270,MAPLE_MONO,400); text(ctx,value,640,340,size,'#0a0a0a',{family:MAPLE_MONO,weight:400});
+  text(ctx,p.s,1215,656,54,'#111',{family:MAPLE_MONO,align:'right'}); text(ctx,'SEC',1080,656,16,'#777',{family:MAPLE_MONO,align:'right'});
+}
+function flipDigit(ctx,digit,x,y,w,h) {
+  fillRound(ctx,x,y,w,h,20,'#242424'); line(ctx,x+8,y+h/2,x+w-8,y+h/2,'#111',3);
+  text(ctx,digit,x+w/2,y+h/2+4,h*.7,'#f4f4f0',{family:MONO,weight:600});
+}
+renderers[3]=drawSwiss;
+renderers[4]=(ctx,p)=>{
+  background(ctx,'#111'); const chars=(p.h+p.m).split(''); const w=210,h=280,gap=24,start=162;
+  chars.forEach((d,i)=>flipDigit(ctx,d,start+i*(w+gap),180,w,h));
+  [555,705].forEach(x=>{ctx.fillStyle='#ddd';ctx.beginPath();ctx.arc(x,280,8,0,Math.PI*2);ctx.arc(x,370,8,0,Math.PI*2);ctx.fill();});
+  text(ctx,`${p.s}  /  ${p.week}`,640,560,32,'#999',{family:MONO});
+};
+function dotDigit(ctx,digit,x,y,cell,r,lit,off) {
+  const map=DIGITS_5X7[digit]; for(let row=0;row<7;row++) for(let col=0;col<5;col++) {
+    ctx.fillStyle=map[row][col]==='1'?lit:off; ctx.beginPath(); ctx.arc(x+col*cell,y+row*cell,r,0,Math.PI*2);ctx.fill();
+  }
+}
+renderers[5]=(ctx,p)=>{
+  background(ctx,'#050505'); const chars=(p.h+p.m+p.s).split(''); const cell=23, digitW=4*cell, gap=34;
+  const total=6*digitW+5*gap+100; let x=(1280-total)/2; const y=220;
+  chars.forEach((d,i)=>{dotDigit(ctx,d,x,y,cell,7,i<2?'#ffb3a7':i<4?'#ff7668':'#ff564d','#281515');x+=digitW+gap;if(i===1||i===3){ctx.fillStyle='#ff7668';ctx.beginPath();ctx.arc(x-10,y+55,6,0,Math.PI*2);ctx.arc(x-10,y+120,6,0,Math.PI*2);ctx.fill();x+=20;}});
+  text(ctx,`${p.year}-${String(p.month).padStart(2,'0')}-${String(p.day).padStart(2,'0')}  ${p.week}`,640,590,22,'#81524d',{family:MONO});
+};
+renderers[6]=(ctx,p)=>{
+  background(ctx,'#f2f2ef'); const chars=`${p.h}:${p.m}`.split(''); const widths=chars.map(c=>c===':'?80:220); const total=widths.reduce((a,b)=>a+b,0);let x=(1280-total)/2;
+  chars.forEach((c,i)=>{const w=widths[i],cx=x+w/2;if(c!==':'){const n=Number(c);text(ctx,String((n+9)%10),cx,150,34,'#bbb',{family:MONO});text(ctx,c,cx,350,190,'#111',{family:MONO});text(ctx,String((n+1)%10),cx,560,34,'#bbb',{family:MONO});line(ctx,cx-w/2+25,220,cx+w/2-25,220,'#d5d5d0',2);line(ctx,cx-w/2+25,480,cx+w/2-25,480,'#d5d5d0',2);}else{text(ctx,':',cx,350,110,'#555',{family:MONO});}x+=w;});
+  text(ctx,`SECONDS ${p.s}`,1190,62,22,'#555',{family:MONO,align:'right'});
+};
+renderers[7]=(ctx,p)=>{
+  background(ctx,'#fff');ctx.strokeStyle='#000';ctx.lineWidth=10;ctx.strokeRect(18,18,1244,684);
+  text(ctx,p.h,105,88,340,'#000',{family:WIDE,weight:900,align:'left',baseline:'top'});
+  text(ctx,p.m,720,340,300,'#000',{family:WIDE,weight:900,align:'left',baseline:'top'});
+  ctx.fillStyle='#000';ctx.fillRect(1010,50,210,100);text(ctx,`SEC ${p.s}`,1115,100,38,'#fff',{family:MONO,weight:700});
+  text(ctx,`${String(p.month).padStart(2,'0')}.${String(p.day).padStart(2,'0')} ${p.week}`,55,660,26,'#000',{family:MONO,align:'left'});
+};
+renderers[8]=(ctx,p)=>{
+  background(ctx,'#111'); const value=`${p.h}:${p.m}`;ctx.save();const size=fit(ctx,value,1130,270,SANS,700);font(ctx,size,SANS,700);ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#f4f4f4';ctx.lineWidth=3;ctx.strokeText(value,640,345);ctx.restore();
+  text(ctx,p.s,1140,590,90,'#f4f4f4',{family:MONO,weight:300,align:'right'});text(ctx,`${p.year}.${p.month}.${p.day} / ${p.week}`,80,640,22,'#777',{family:MONO,align:'left'});
+};
+renderers[9]=(ctx,p)=>{
+  background(ctx,'#070b08');for(let y=0;y<720;y+=5){ctx.fillStyle='rgba(80,255,140,.025)';ctx.fillRect(0,y,1280,1);}
+  text(ctx,'NOOKCLOCK :: SYSTEM CLOCK',70,70,22,'#6bbd7d',{family:MONO,align:'left'});
+  text(ctx,`> ${p.h}:${p.m}:${p.s}_`,70,300,124,'#9cffb0',{family:MONO,weight:600,align:'left',shadow:'#42ff75',blur:8});
+  text(ctx,`DATE ${p.year}-${String(p.month).padStart(2,'0')}-${String(p.day).padStart(2,'0')}  ${p.week}`,75,465,30,'#5a9667',{family:MONO,align:'left'});
+  text(ctx,'LOCAL / OFFLINE',75,630,18,'#426d4b',{family:MONO,align:'left'});
+};
+renderers[10]=(ctx,p)=>{
+  background(ctx,'#eeeae0');text(ctx,'LOCAL TIME — NO. 06',640,78,22,'#333',{family:MONO});
+  text(ctx,`${p.h}:${p.m}`,640,320,210,'#171717',{family:'"Courier New", monospace',weight:700});
+  text(ctx,`${p.s} SECONDS`,640,505,40,'#444',{family:'"Courier New", monospace'});
+  line(ctx,360,555,920,555,'#777',1);text(ctx,`${p.year}.${String(p.month).padStart(2,'0')}.${String(p.day).padStart(2,'0')} / ${p.week}`,640,610,24,'#444',{family:MONO});
+};
+renderers[11]=(ctx,p)=>{
+  ctx.fillStyle=gradient(ctx,[[0,'#ef8354'],[.55,'#f4a261'],[1,'#e9c46a']]);ctx.fillRect(0,0,1280,720);
+  ctx.fillStyle='rgba(255,246,220,.65)';ctx.beginPath();ctx.arc(640,650,150,Math.PI,0);ctx.fill();
+  text(ctx,`${p.h}:${p.m}`,640,290,230,'#fff8ed',{family:LIGHT,weight:300});text(ctx,p.s,1070,470,62,'#fff8ed',{family:MONO});
+  text(ctx,`${p.week}  ${p.month}/${p.day}`,640,585,28,'#fff8ed',{family:MONO});
+};
+renderers[12]=(ctx,p)=>{
+  ctx.fillStyle=gradient(ctx,[[0,'#050914'],[1,'#142448']]);ctx.fillRect(0,0,1280,720);
+  for(let i=0;i<55;i++){const x=(Math.sin(i*91.17)*.5+.5)*1280,y=(Math.sin(i*37.41+2)*.5+.5)*500;ctx.fillStyle=`rgba(220,235,255,${.15+(i%5)*.08})`;ctx.fillRect(x,y,2,2);}
+  ctx.strokeStyle='#9db4dd';ctx.lineWidth=3;ctx.beginPath();ctx.arc(1110,120,48,.4,Math.PI*1.75);ctx.stroke();
+  text(ctx,`${p.h}:${p.m}`,640,315,210,'#e3ebff',{family:MONO,weight:300});text(ctx,`:${p.s}`,1040,460,58,'#8dd8ff',{family:MONO});
+  text(ctx,`${p.year}.${String(p.month).padStart(2,'0')}.${String(p.day).padStart(2,'0')}  ${p.week}`,640,585,24,'#8095ba',{family:MONO});
+};
+
+renderers[13]=(ctx,p)=>{
+  ctx.fillStyle=gradient(ctx,[[0,'#0d2119'],[1,'#244535']]);ctx.fillRect(0,0,1280,720);
+  [110,175,1100,1170].forEach((x,i)=>{line(ctx,x,80,x-(i%2?35:-35),650,'rgba(180,215,188,.18)',8);line(ctx,x,270,x+(i%2?80:-80),180,'rgba(180,215,188,.14)',5);});
+  text(ctx,`${p.h}:${p.m}`,640,315,205,'#e2eadf',{family:SERIF,weight:400});text(ctx,p.s,1050,470,64,'#a9bda9',{family:MONO});
+  text(ctx,`${p.week} · ${p.month}/${p.day}`,640,590,24,'#9db29f',{family:MONO});
+};
+renderers[14]=(ctx,p)=>{
+  background(ctx,'#e8ddc9');text(ctx,'THE LOCAL TIME',640,70,20,'#665b4d',{family:MONO});
+  text(ctx,`${p.h}:${p.m}`,560,330,220,'#2a251f',{family:SERIF,weight:400});
+  ctx.strokeStyle='#504538';ctx.lineWidth=2;ctx.beginPath();ctx.arc(1060,340,90,0,Math.PI*2);ctx.stroke();text(ctx,p.s,1060,340,70,'#2a251f',{family:MONO});
+  text(ctx,`${String(p.month).padStart(2,'0')} / ${String(p.day).padStart(2,'0')} / ${p.year}`,640,590,28,'#504538',{family:SERIF});text(ctx,p.week,640,635,22,'#665b4d',{family:SANS});
+};
+renderers[15]=(ctx,p)=>{
+  background(ctx,'#090016');for(let x=0;x<=1280;x+=64)line(ctx,x,0,x,720,'rgba(59,230,255,.08)',1);for(let y=0;y<=720;y+=60)line(ctx,0,y,1280,y,'rgba(255,70,220,.08)',1);
+  text(ctx,`${p.h}:${p.m}`,640,310,190,'#72f1ff',{family:MONO,weight:700,shadow:'#00d9ff',blur:22});
+  text(ctx,p.s,1040,505,80,'#ff78de',{family:MONO,weight:700,shadow:'#ff33cc',blur:18});
+  text(ctx,`${p.year}.${String(p.month).padStart(2,'0')}.${String(p.day).padStart(2,'0')} / ${p.week}`,640,620,24,'#9e83bd',{family:MONO});
+};
+renderers[16]=(ctx,p)=>{
+  background(ctx,'#0a0a0a');text(ctx,`${p.h}:${p.m}`,70,80,92,'#eee',{family:MONO,weight:500,align:'left'});
+  text(ctx,`${p.week} ${p.month}/${p.day}`,1210,85,24,'#777',{family:MONO,align:'right'});
+  const size=fit(ctx,p.s,1000,430,SANS,700);text(ctx,p.s,640,430,size,'#f5f5f5',{family:SANS,weight:700});text(ctx,'SECONDS',70,665,18,'#666',{family:MONO,align:'left'});
+};
+renderers[17]=(ctx,p)=>{
+  background(ctx,'#f3f3f0');ctx.fillStyle='#111';ctx.fillRect(0,0,205,720);
+  ctx.save();ctx.translate(105,590);ctx.rotate(-Math.PI/2);text(ctx,`${p.year}  ${String(p.month).padStart(2,'0')}  ${String(p.day).padStart(2,'0')}  ${p.week}`,0,0,24,'#eee',{family:MONO,align:'left'});ctx.restore();
+  text(ctx,`${p.h}:${p.m}`,745,315,220,'#111',{family:WIDE,weight:900});text(ctx,`SECONDS / ${p.s}`,1190,570,34,'#111',{family:MONO,align:'right'});
+  ctx.fillStyle='#111';ctx.fillRect(270,640,900,8);
+};
+function segmentDigit(ctx,digit,x,y,scale,on,off) {
+  const active=SEGMENTS[digit]||'';const shapes={a:[12,0,58,10],b:[70,10,10,58],c:[70,80,10,58],d:[12,140,58,10],e:[0,80,10,58],f:[0,10,10,58],g:[12,70,58,10]};
+  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);Object.entries(shapes).forEach(([name,s])=>fillRound(ctx,s[0],s[1],s[2],s[3],4,active.includes(name)?on:off));ctx.restore();
+}
+renderers[18]=(ctx,p)=>{
+  background(ctx,'#aebba0');fillRound(ctx,50,100,1180,520,34,'#c8d1b8');
+  const chars=(p.h+p.m+p.s).split('');let x=180;chars.forEach((d,i)=>{segmentDigit(ctx,d,x,260,1.25,'#283128','rgba(40,49,40,.07)');x+=120;if(i===1||i===3){text(ctx,':',x-22,345,70,'#3b4438',{family:MONO});x+=20;}});
+  text(ctx,`${p.year}-${String(p.month).padStart(2,'0')}-${String(p.day).padStart(2,'0')}  ${p.week}`,640,555,24,'#4a5545',{family:MONO});
+};
+renderers[19]=(ctx,p)=>{
+  background(ctx,'#f5f5f5');ctx.strokeStyle='#d0d0d0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(640,360,245,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#111';ctx.lineWidth=8;ctx.beginPath();ctx.arc(640,360,245,-Math.PI/2,-Math.PI/2+Math.PI*2*(Number(p.s)/60));ctx.stroke();
+  const angle=-Math.PI/2+Math.PI*2*(Number(p.s)/60);ctx.fillStyle='#111';ctx.beginPath();ctx.arc(640+245*Math.cos(angle),360+245*Math.sin(angle),12,0,Math.PI*2);ctx.fill();
+  text(ctx,`${p.h}:${p.m}`,640,335,150,'#111',{family:LIGHT,weight:300});text(ctx,p.s,640,455,42,'#555',{family:MONO});
+  text(ctx,`${p.week} / ${p.month}.${p.day}`,640,665,22,'#555',{family:MONO});
+};
+renderers[20]=(ctx,p)=>{
+  background(ctx,'#dedede');const values=[[p.h,'HOURS'],[p.m,'MINUTES'],[p.s,'SECONDS']];values.forEach((v,i)=>{const x=100+i*400;fillRound(ctx,x,160,360,400,60,'#f7f7f7');text(ctx,v[1],x+180,220,20,'#777',{family:MONO});text(ctx,v[0],x+180,370,170,'#111',{family:MONO,weight:500});});
+  text(ctx,`${p.year}.${String(p.month).padStart(2,'0')}.${String(p.day).padStart(2,'0')} · ${p.week}`,640,640,22,'#555',{family:MONO});
+};
+renderers[21]=(ctx,p)=>{
+  background(ctx,'#111');text(ctx,'LOCAL  /  NOOKCENTRAL',60,55,22,'#e0a42a',{family:MONO,align:'left'});text(ctx,'ON TIME',1220,55,22,'#e0a42a',{family:MONO,align:'right'});
+  line(ctx,60,95,1220,95,'#6f511e',2);text(ctx,`${p.h}:${p.m}`,640,260,180,'#f2b93f',{family:MONO,weight:600});
+  text(ctx,`SECONDS  ${p.s}`,70,430,42,'#c88d24',{family:MONO,align:'left'});text(ctx,`${p.year}.${String(p.month).padStart(2,'0')}.${String(p.day).padStart(2,'0')}`,70,505,34,'#c88d24',{family:MONO,align:'left'});text(ctx,p.week,70,570,28,'#8e6929',{family:SANS,align:'left'});
+  for(let y=620;y<680;y+=20)line(ctx,60,y,1220,y,'#30240f',1);
+};
+renderers[22]=(ctx,p)=>{
+  background(ctx,'#f5f5f2');text(ctx,p.h,70,60,390,'#050505',{family:WIDE,weight:900,align:'left',baseline:'top'});
+  ctx.fillStyle='#050505';ctx.fillRect(675,70,535,430);text(ctx,p.m,942,285,250,'#fff',{family:WIDE,weight:900});
+  text(ctx,`SEC / ${p.s}`,1190,565,42,'#050505',{family:MONO,align:'right'});text(ctx,`${p.week}  ${p.month}.${p.day}`,75,650,28,'#050505',{family:MONO,align:'left'});
+};
+function renderPreset(ctx,id,date,animate=false) {
+  const canvas=ctx.canvas;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.scale(canvas.width/1280,canvas.height/720);renderers[id](ctx,parts(date),animate);ctx.restore();
+}
+const grid=document.getElementById('grid');const demo=new Date(2026,11,6,2,20,19);const thumbnailCanvases=new Map();
+presets.forEach(preset=>{
+  const card=document.createElement('article');card.className='card';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label',`预览 ${preset.name}`);
+  const shot=document.createElement('div');shot.className='shot';const canvas=document.createElement('canvas');canvas.width=640;canvas.height=360;shot.appendChild(canvas);thumbnailCanvases.set(preset.id,canvas);
+  const meta=document.createElement('div');meta.className='meta';meta.innerHTML=`<span class="number">${String(preset.id).padStart(2,'0')}</span><span class="name">${preset.name}</span><span class="kind">${preset.kind}</span>`;
+  card.append(shot,meta);grid.appendChild(card);renderPreset(canvas.getContext('2d'),preset.id,demo);
+  card.addEventListener('click',()=>openPreview(preset.id));card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openPreview(preset.id);}});
+});
+if(document.fonts){Promise.all([document.fonts.load('900 32px "Nook Orbitron"'),document.fonts.load('900 32px "Nook Monocraft"'),document.fonts.load('400 32px "Nook Maple Mono"')]).then(()=>{thumbnailCanvases.forEach((canvas,id)=>renderPreset(canvas.getContext('2d'),id,demo));}).catch(error=>console.warn('Preset font preview fallback',error));}
+const modal=document.getElementById('modal');const previewCanvas=document.getElementById('preview');const previewCtx=previewCanvas.getContext('2d');let activeId=1,timer=null,animationFrame=null,previewRunning=false;
+function drawLive(){renderPreset(previewCtx,activeId,new Date(),true);}
+function stopPreviewLoop(){clearInterval(timer);timer=null;if(animationFrame!==null)cancelAnimationFrame(animationFrame);animationFrame=null;previewRunning=false;}
+function startPreviewLoop(){
+  stopPreviewLoop();previewRunning=true;
+  if(activeId===1){resetWideStack(parts(new Date()));const frame=()=>{if(!previewRunning||activeId!==1)return;drawLive();animationFrame=requestAnimationFrame(frame);};frame();}
+  else{drawLive();timer=setInterval(drawLive,1000);}
+}
+function openPreview(id){activeId=id;const preset=presets[id-1];document.getElementById('previewName').textContent=`${String(id).padStart(2,'0')} / ${preset.name}`;document.getElementById('previewDescription').textContent=`${preset.description}  默认背景：${preset.bg}`;modal.hidden=false;startPreviewLoop();document.getElementById('close').focus();}
+function closePreview(){modal.hidden=true;stopPreviewLoop();}
+function move(delta){openPreview((activeId-1+delta+presets.length)%presets.length+1);}
+document.getElementById('close').addEventListener('click',closePreview);document.getElementById('previous').addEventListener('click',()=>move(-1));document.getElementById('next').addEventListener('click',()=>move(1));
+document.getElementById('download').addEventListener('click',()=>{const link=document.createElement('a');link.download=`nookclock-preset-${String(activeId).padStart(2,'0')}.png`;link.href=previewCanvas.toDataURL('image/png');link.click();});
+modal.addEventListener('click',event=>{if(event.target===modal)closePreview();});document.addEventListener('keydown',event=>{if(modal.hidden)return;if(event.key==='Escape')closePreview();if(event.key==='ArrowLeft')move(-1);if(event.key==='ArrowRight')move(1);});
+window.NookClockPresets={presets,renderPreset,demo};
+</script>
+</body>
+</html>
