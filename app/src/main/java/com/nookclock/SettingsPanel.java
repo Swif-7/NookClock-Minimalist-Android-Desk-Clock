@@ -79,36 +79,46 @@ public final class SettingsPanel extends FrameLayout {
         content.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(68)));
 
+        LinearLayout presetSection = createSection(content, "样式");
+        Button choosePreset = createButton(PresetPickerDialog.presetName(settings.presetId) + "  ·  选择", false);
+        choosePreset.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                callback.onChoosePreset();
+            }
+        });
+        addControl(presetSection, choosePreset);
+
         LinearLayout clockSection = createSection(content, "时钟");
-        addToggle(clockSection, "24 小时制", settings.is24Hour, new BooleanCallback() {
+        PillToggle hourFormatControl = addToggle(clockSection, "24 小时制", settings.is24Hour, new BooleanCallback() {
             @Override
             public void onChanged(boolean value) {
                 SettingsPanel.this.settings.is24Hour = value;
                 notifyChanged();
             }
         });
-        addToggle(clockSection, "显示秒", settings.showSeconds, new BooleanCallback() {
+        PillToggle secondsControl = addToggle(clockSection, "显示秒", settings.showSeconds, new BooleanCallback() {
             @Override
             public void onChanged(boolean value) {
                 SettingsPanel.this.settings.showSeconds = value;
                 notifyChanged();
             }
         });
-        addToggle(clockSection, "日期", settings.showDate, new BooleanCallback() {
+        PillToggle dateControl = addToggle(clockSection, "日期", settings.showDate, new BooleanCallback() {
             @Override
             public void onChanged(boolean value) {
                 SettingsPanel.this.settings.showDate = value;
                 notifyChanged();
             }
         });
-        addToggle(clockSection, "星期", settings.showWeekday, new BooleanCallback() {
+        PillToggle weekdayControl = addToggle(clockSection, "星期", settings.showWeekday, new BooleanCallback() {
             @Override
             public void onChanged(boolean value) {
                 SettingsPanel.this.settings.showWeekday = value;
                 notifyChanged();
             }
         });
-        addSpinner(clockSection, "排列", new String[]{"横向", "竖向"},
+        LinearLayout arrangementControl = addSpinner(clockSection, "排列", new String[]{"横向", "竖向"},
                 settings.verticalTime ? 1 : 0, new SelectionCallback() {
                     @Override
                     public void onSelected(int index) {
@@ -116,7 +126,7 @@ public final class SettingsPanel extends FrameLayout {
                         notifyChanged();
                     }
                 });
-        addSpinner(clockSection, "日期位置", new String[]{"下方", "上方"},
+        LinearLayout datePositionControl = addSpinner(clockSection, "日期位置", new String[]{"下方", "上方"},
                 settings.dateOnTop ? 1 : 0, new SelectionCallback() {
                     @Override
                     public void onSelected(int index) {
@@ -124,7 +134,7 @@ public final class SettingsPanel extends FrameLayout {
                         notifyChanged();
                     }
                 });
-        addSpinner(clockSection, "对齐", new String[]{"左", "中", "右"},
+        LinearLayout alignmentControl = addSpinner(clockSection, "对齐", new String[]{"左", "中", "右"},
                 settings.alignment, new SelectionCallback() {
                     @Override
                     public void onSelected(int index) {
@@ -132,6 +142,16 @@ public final class SettingsPanel extends FrameLayout {
                         notifyChanged();
                     }
                 });
+        boolean fixedLayout = settings.presetId == ClockSettings.PRESET_WIDE
+                || settings.presetId == ClockSettings.PRESET_ASCII;
+        boolean classicLayout = settings.presetId == ClockSettings.PRESET_CLASSIC;
+        setControlAvailable(hourFormatControl, !fixedLayout);
+        setControlAvailable(secondsControl, !fixedLayout);
+        setControlAvailable(dateControl, !fixedLayout);
+        setControlAvailable(weekdayControl, !fixedLayout);
+        setControlAvailable(arrangementControl, classicLayout);
+        setControlAvailable(datePositionControl, classicLayout);
+        setControlAvailable(alignmentControl, classicLayout);
 
         LinearLayout displaySection = createSection(content, "显示");
         addToggle(displaySection, "保持常亮", settings.keepScreenOn, new BooleanCallback() {
@@ -144,11 +164,18 @@ public final class SettingsPanel extends FrameLayout {
         addBrightnessControl(displaySection);
 
         LinearLayout backgroundSection = createSection(content, "背景");
-        addSpinner(backgroundSection, "模式", new String[]{"静态", "轮播", "昼夜"},
-                settings.backgroundMode, new SelectionCallback() {
+        final boolean hasPresetBackground = settings.presetId != ClockSettings.PRESET_CLASSIC;
+        String[] backgroundModes = hasPresetBackground
+                ? new String[]{"默认", "静态", "轮播", "昼夜"}
+                : new String[]{"静态", "轮播", "昼夜"};
+        int selectedBackground = hasPresetBackground
+                ? (settings.backgroundMode == ClockSettings.BACKGROUND_PRESET_DEFAULT ? 0 : settings.backgroundMode + 1)
+                : settings.backgroundMode;
+        addSpinner(backgroundSection, "模式", backgroundModes, selectedBackground, new SelectionCallback() {
                     @Override
                     public void onSelected(int index) {
-                        SettingsPanel.this.settings.backgroundMode = index;
+                        SettingsPanel.this.settings.backgroundMode = hasPresetBackground
+                                ? (index == 0 ? ClockSettings.BACKGROUND_PRESET_DEFAULT : index - 1) : index;
                         rebuildBackgroundOptions();
                         notifyChanged();
                     }
@@ -229,7 +256,9 @@ public final class SettingsPanel extends FrameLayout {
             addCaption(backgroundOptions, "还没有背景");
         }
 
-        if (settings.backgroundMode == ClockSettings.BACKGROUND_STATIC) {
+        if (settings.backgroundMode == ClockSettings.BACKGROUND_PRESET_DEFAULT) {
+            addCaption(backgroundOptions, "配套背景");
+        } else if (settings.backgroundMode == ClockSettings.BACKGROUND_STATIC) {
             addBackgroundSpinner("图片", items, settings.staticBackgroundId,
                     new BackgroundSelection() {
                         @Override
@@ -436,8 +465,8 @@ public final class SettingsPanel extends FrameLayout {
         parent.addView(caption);
     }
 
-    private void addToggle(LinearLayout parent, String text, boolean checked,
-                           final BooleanCallback callback) {
+    private PillToggle addToggle(LinearLayout parent, String text, boolean checked,
+                                 final BooleanCallback callback) {
         PillToggle toggle = new PillToggle(getContext(), text, checked);
         toggle.setOnCheckedChangeListener(new PillToggle.OnCheckedChangeListener() {
             @Override
@@ -448,9 +477,10 @@ public final class SettingsPanel extends FrameLayout {
             }
         });
         addControl(parent, toggle);
+        return toggle;
     }
 
-    private void addSpinner(LinearLayout parent, String label, String[] entries, int selected,
+    private LinearLayout addSpinner(LinearLayout parent, String label, String[] entries, int selected,
                             final SelectionCallback callback) {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -486,6 +516,18 @@ public final class SettingsPanel extends FrameLayout {
             }
         });
         addControl(parent, row);
+        return row;
+    }
+
+    private void setControlAvailable(View view, boolean available) {
+        view.setEnabled(available);
+        view.setAlpha(available ? 1f : 0.42f);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                setControlAvailable(group.getChildAt(i), available);
+            }
+        }
     }
 
     private void addControl(LinearLayout parent, View view) {
@@ -543,6 +585,8 @@ public final class SettingsPanel extends FrameLayout {
         void onBrightnessChanged();
 
         void onImportImages();
+
+        void onChoosePreset();
 
         void onClose();
     }

@@ -34,10 +34,12 @@ public final class MainActivity extends Activity {
     private ClockSettings settings;
     private ClockPreferences preferences;
     private BackgroundStore backgroundStore;
+    private FrameLayout root;
     private BackgroundView backgroundView;
     private ClockView clockView;
     private LinearLayout controls;
     private SettingsPanel settingsPanel;
+    private Button adjustButton;
     private LinearLayout adjustmentActions;
     private AdjustmentPanel adjustmentPanel;
     private boolean adjustmentMode;
@@ -61,7 +63,7 @@ public final class MainActivity extends Activity {
         backgroundStore = new BackgroundStore(this);
         settings = preferences.load();
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
 
         FrameLayout backgroundContainer = new FrameLayout(this);
@@ -102,7 +104,7 @@ public final class MainActivity extends Activity {
         controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER_VERTICAL);
-        Button adjustButton = createChromeButton("调整");
+        adjustButton = createChromeButton("调整");
         PillStyle.styleButton(adjustButton, true);
         adjustButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -173,7 +175,16 @@ public final class MainActivity extends Activity {
         adjustmentPanelParams.setMargins(margin, margin, margin, margin);
         root.addView(adjustmentPanel, adjustmentPanelParams);
 
-        settingsPanel = new SettingsPanel(this, settings, backgroundStore,
+        settingsPanel = createSettingsPanel();
+        root.addView(settingsPanel, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        setContentView(root);
+        applySettings();
+    }
+
+    private SettingsPanel createSettingsPanel() {
+        return new SettingsPanel(this, settings, backgroundStore,
                 new SettingsPanel.Callback() {
                     @Override
                     public void onSettingsChanged() {
@@ -193,15 +204,44 @@ public final class MainActivity extends Activity {
                     }
 
                     @Override
+                    public void onChoosePreset() {
+                        showPresetPicker();
+                    }
+
+                    @Override
                     public void onClose() {
                         closeSettings();
                     }
                 });
+    }
+
+    private void showPresetPicker() {
+        new PresetPickerDialog(this, settings.presetId, new PresetPickerDialog.Callback() {
+            @Override
+            public void onPresetSelected(int id) {
+                switchPreset(id);
+            }
+        }).show();
+    }
+
+    private void switchPreset(int id) {
+        if (id == settings.presetId) {
+            return;
+        }
+        preferences.save(settings);
+        settings = preferences.loadPreset(id);
+        preferences.save(settings);
+        adjustmentMode = false;
+        clockView.setAdjustmentMode(false);
+        adjustmentActions.setVisibility(View.GONE);
+        adjustmentPanel.setVisibility(View.GONE);
+        adjustmentPanel.clearSelection();
+        root.removeView(settingsPanel);
+        settingsPanel = createSettingsPanel();
         root.addView(settingsPanel, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-
-        setContentView(root);
         applySettings();
+        showChrome();
     }
 
     private void configureWindow() {
@@ -233,6 +273,12 @@ public final class MainActivity extends Activity {
         clockView.configure(settings);
         backgroundView.configure(settings);
         applyWindowSettings();
+        if (adjustButton != null) {
+            boolean adjustable = settings.presetId == ClockSettings.PRESET_CLASSIC
+                    || settings.presetId == ClockSettings.PRESET_SWISS;
+            adjustButton.setEnabled(adjustable);
+            adjustButton.setAlpha(adjustable ? 0.94f : 0.4f);
+        }
     }
 
     private void applyWindowSettings() {
@@ -276,7 +322,15 @@ public final class MainActivity extends Activity {
         adjustmentMode = true;
         hideChrome();
         clockView.setAdjustmentMode(true);
+        FrameLayout.LayoutParams actionPlacement = (FrameLayout.LayoutParams) adjustmentActions.getLayoutParams();
+        actionPlacement.gravity = settings.presetId == ClockSettings.PRESET_SWISS
+                ? Gravity.TOP | Gravity.START : Gravity.TOP | Gravity.END;
+        adjustmentActions.setLayoutParams(actionPlacement);
         adjustmentActions.setVisibility(View.VISIBLE);
+        FrameLayout.LayoutParams panelPlacement = (FrameLayout.LayoutParams) adjustmentPanel.getLayoutParams();
+        panelPlacement.gravity = settings.presetId == ClockSettings.PRESET_SWISS
+                ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL : Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        adjustmentPanel.setLayoutParams(panelPlacement);
         adjustmentPanel.clearSelection();
         adjustmentPanel.setVisibility(View.VISIBLE);
     }

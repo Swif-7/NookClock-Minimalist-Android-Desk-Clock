@@ -1,14 +1,18 @@
 package com.nookclock;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -24,6 +28,15 @@ public final class ClockView extends View {
     private final Paint timePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint detailPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint selectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint widePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint asciiPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint swissTimePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint swissDetailPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint presetLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Rect wideTextBounds = new Rect();
+    private final WideRowState[] wideRows = {
+            new WideRowState(1, 520), new WideRowState(-1, 460), new WideRowState(1, 360)
+    };
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Date currentDate = new Date();
     private final RectF selectionBounds = new RectF();
@@ -46,6 +59,7 @@ public final class ClockView extends View {
     private final SimpleDateFormat meridiemFormat;
     private final SimpleDateFormat dateFormat;
     private final SimpleDateFormat weekdayFormat;
+    private final SimpleDateFormat swissDateFormat;
 
     private ClockSettings settings = new ClockSettings();
     private Typeface clockTypeface = Typeface.create("sans-serif-light", Typeface.NORMAL);
@@ -88,6 +102,7 @@ public final class ClockView extends View {
         meridiemFormat = new SimpleDateFormat("a", locale);
         dateFormat = new SimpleDateFormat("M月d日", locale);
         weekdayFormat = new SimpleDateFormat("EEEE", locale);
+        swissDateFormat = new SimpleDateFormat("yyyy.MM.dd", locale);
 
         float density = getResources().getDisplayMetrics().density;
         padding = 24f * density;
@@ -102,12 +117,24 @@ public final class ClockView extends View {
         selectionPaint.setStyle(Paint.Style.STROKE);
         selectionPaint.setStrokeWidth(1.5f * density);
         selectionPaint.setColor(PillStyle.WHITE);
+        widePaint.setTypeface(Typeface.createFromAsset(context.getAssets(), "fonts/Orbitron-Black.ttf"));
+        asciiPaint.setTypeface(Typeface.createFromAsset(context.getAssets(), "fonts/Monocraft-Black.ttf"));
+        Typeface mapleMono = Typeface.createFromAsset(context.getAssets(), "fonts/MapleMono-Regular.ttf");
+        swissTimePaint.setTypeface(mapleMono);
+        swissTimePaint.setColor(Color.rgb(10, 10, 10));
+        swissDetailPaint.setTypeface(mapleMono);
+        swissDetailPaint.setColor(Color.rgb(85, 85, 85));
+        presetLinePaint.setColor(PillStyle.WHITE);
+        presetLinePaint.setStrokeWidth(3f * density);
         setClickable(true);
         setFocusable(true);
         updateTimeText();
     }
 
     public void configure(ClockSettings newSettings) {
+        if (settings.presetId != newSettings.presetId) {
+            resetWideRows();
+        }
         settings = newSettings;
         updateTimeText();
         scheduleNextTick();
@@ -157,6 +184,7 @@ public final class ClockView extends View {
     public void stop() {
         running = false;
         handler.removeCallbacks(tick);
+        stopWideAnimations();
     }
 
     private void scheduleNextTick() {
@@ -189,6 +217,19 @@ public final class ClockView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        if (settings.presetId == ClockSettings.PRESET_WIDE) {
+            drawWideStack(canvas);
+            return;
+        }
+        if (settings.presetId == ClockSettings.PRESET_ASCII) {
+            drawAsciiMatrix(canvas);
+            return;
+        }
+        if (settings.presetId == ClockSettings.PRESET_SWISS) {
+            drawSwiss(canvas);
+            return;
+        }
+        selectionPaint.setColor(PillStyle.WHITE);
         layoutElements();
         for (Element element : elements) {
             if (!element.visible) {
@@ -347,7 +388,9 @@ public final class ClockView extends View {
     }
 
     private void drawElement(Canvas canvas, Element element) {
-        Paint paint = element.id.equals(TIME) ? timePaint : detailPaint;
+        Paint paint = settings.presetId == ClockSettings.PRESET_SWISS
+                ? (element.id.equals(TIME) ? swissTimePaint : swissDetailPaint)
+                : (element.id.equals(TIME) ? timePaint : detailPaint);
         float size = element.baseSize * element.layout.scale;
         paint.setTextSize(size);
         paint.setTextAlign(Paint.Align.LEFT);
@@ -517,6 +560,257 @@ public final class ClockView extends View {
         return "选择元素";
     }
 
+    private static final String[][] MATRIX_DIGITS = {
+            {"111", "101", "101", "101", "111"},
+            {"010", "110", "010", "010", "111"},
+            {"111", "001", "111", "100", "111"},
+            {"111", "001", "111", "001", "111"},
+            {"101", "101", "111", "001", "001"},
+            {"111", "100", "111", "001", "111"},
+            {"111", "100", "111", "101", "111"},
+            {"111", "001", "001", "001", "001"},
+            {"111", "101", "111", "101", "111"},
+            {"111", "101", "111", "001", "111"}
+    };
+
+    private void drawWideStack(Canvas canvas) {
+        canvas.drawColor(settings.backgroundMode == ClockSettings.BACKGROUND_PRESET_DEFAULT
+                ? Color.rgb(232, 232, 228) : 0xDDE8E8E4);
+        float sx = getWidth() / 1280f;
+        float sy = getHeight() / 720f;
+        canvas.save();
+        canvas.scale(sx, sy);
+        syncWideValues();
+        String[] labels = {"h", "min", "sec"};
+        int[] colors = {Color.rgb(185, 185, 180), Color.rgb(133, 133, 129), Color.rgb(5, 5, 5)};
+        String[] values = {hourText, minuteText, secondsElement.text};
+        for (int i = 0; i < wideRows.length; i++) {
+            WideRowState row = wideRows[i];
+            if (row.progress < 1f) {
+                drawWideNumber(canvas, row.previous, i, colors[i], row.direction * row.progress * 240f);
+                drawWideNumber(canvas, row.current, i, colors[i], -row.direction * (1f - row.progress) * 240f);
+            } else {
+                drawWideNumber(canvas, values[i], i, colors[i], 0f);
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            if (i > 0) {
+                presetLinePaint.setColor(Color.rgb(247, 247, 244));
+                presetLinePaint.setStrokeWidth(2f);
+                canvas.drawLine(0f, i * 240f, 1280f, i * 240f, presetLinePaint);
+            }
+            drawPresetText(canvas, labels[i], 1190f, i * 240f + 38f,
+                    swissDetailPaint, colors[i], 26f, Paint.Align.RIGHT);
+        }
+        canvas.restore();
+    }
+
+    private void drawWideNumber(Canvas canvas, String value, int rowIndex, int color, float offset) {
+        float rowHeight = 240f;
+        float top = rowIndex * rowHeight;
+        canvas.save();
+        canvas.clipRect(0f, top, 1280f, top + rowHeight);
+        widePaint.setTextSize(320f);
+        widePaint.setTextAlign(Paint.Align.CENTER);
+        widePaint.setColor(color);
+        widePaint.getTextBounds(value, 0, value.length(), wideTextBounds);
+        float width = Math.max(1f, widePaint.measureText(value));
+        float height = Math.max(1f, wideTextBounds.height());
+        float targetHeight = rowHeight / 0.55f;
+        canvas.translate(640f, top + offset);
+        canvas.scale(720f / width, targetHeight / height);
+        canvas.drawText(value, 0f, -wideTextBounds.top, widePaint);
+        canvas.restore();
+    }
+
+    private void syncWideValues() {
+        String[] values = {hourText, minuteText, secondsElement.text};
+        for (int i = 0; i < wideRows.length; i++) {
+            WideRowState row = wideRows[i];
+            if (row.current == null) {
+                row.current = values[i];
+                row.previous = values[i];
+                row.progress = 1f;
+            } else if (!row.current.equals(values[i])) {
+                row.previous = row.current;
+                row.current = values[i];
+                animateWideRow(row);
+            }
+        }
+    }
+
+    private void animateWideRow(final WideRowState row) {
+        if (row.animator != null) {
+            row.animator.cancel();
+        }
+        row.progress = 0f;
+        if (!running) {
+            row.progress = 1f;
+            return;
+        }
+        row.animator = ValueAnimator.ofFloat(0f, 1f);
+        row.animator.setDuration(row.duration);
+        row.animator.setInterpolator(new DecelerateInterpolator());
+        row.animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator animation) {
+                row.progress = (Float) animation.getAnimatedValue();
+                invalidate();
+            }
+        });
+        row.animator.start();
+    }
+
+    private void resetWideRows() {
+        for (WideRowState row : wideRows) {
+            if (row.animator != null) {
+                row.animator.cancel();
+                row.animator = null;
+            }
+            row.current = null;
+            row.previous = null;
+            row.progress = 1f;
+        }
+    }
+
+    private void stopWideAnimations() {
+        for (WideRowState row : wideRows) {
+            if (row.animator != null) {
+                row.animator.cancel();
+                row.animator = null;
+            }
+            row.progress = 1f;
+        }
+    }
+
+    private void drawAsciiMatrix(Canvas canvas) {
+        canvas.drawColor(settings.backgroundMode == ClockSettings.BACKGROUND_PRESET_DEFAULT
+                ? Color.rgb(16, 16, 16) : 0xDD101010);
+        canvas.save();
+        canvas.scale(getWidth() / 1280f, getHeight() / 720f);
+        String digits = hourText + minuteText;
+        int second = Integer.parseInt(secondsElement.text);
+        for (int col = 0; col < 12; col++) {
+            for (int row = 0; row < 5; row++) {
+                int value = col * 5 + row;
+                int digit = digits.charAt(col / 3) - '0';
+                boolean lit = MATRIX_DIGITS[digit][row].charAt(col % 3) == '1';
+                int groupGap = (col / 3) * 16;
+                float x = 171f + col * 78f + groupGap;
+                float y = 185f + row * 70f;
+                int color = value == second ? Color.rgb(255, 138, 24)
+                        : lit ? Color.rgb(239, 239, 236) : Color.rgb(48, 48, 48);
+                String label = value < 10 ? "0" + value : String.valueOf(value);
+                drawPresetText(canvas, label, x, y, asciiPaint, color, 34f, Paint.Align.CENTER);
+            }
+        }
+        presetLinePaint.setColor(Color.rgb(232, 232, 228));
+        presetLinePaint.setStrokeWidth(3f);
+        canvas.drawLine(650f, 142f, 650f, 548f, presetLinePaint);
+        canvas.restore();
+    }
+
+    private void drawSwiss(Canvas canvas) {
+        canvas.drawColor(settings.backgroundMode == ClockSettings.BACKGROUND_PRESET_DEFAULT
+                ? Color.rgb(244, 244, 241) : 0xE8F4F4F1);
+        float sx = getWidth() / 1280f;
+        float sy = getHeight() / 720f;
+        float unit = Math.min(sx, sy);
+        dateElement.text = swissDateFormat.format(currentDate);
+        drawPresetText(canvas, "NOOK / LOCAL TIME", 58f * sx, 52f * sy,
+                swissDetailPaint, Color.rgb(17, 17, 17), 18f * unit, Paint.Align.LEFT);
+        drawPresetText(canvas, "SEC", 1080f * sx, 656f * sy,
+                swissDetailPaint, Color.rgb(119, 119, 119), 16f * unit, Paint.Align.RIGHT);
+        layoutSwiss(sx, sy, unit);
+        selectionPaint.setColor(PillStyle.BLACK);
+        for (Element element : elements) {
+            if (!element.visible) {
+                continue;
+            }
+            drawElement(canvas, element);
+            if (adjustmentMode && element.id.equals(selectedElement)) {
+                float expand = PillStyle.dp(getContext(), 10);
+                selectionBounds.set(element.bounds.left - expand, element.bounds.top - expand,
+                        element.bounds.right + expand, element.bounds.bottom + expand);
+                canvas.drawRoundRect(selectionBounds, selectionRadius, selectionRadius, selectionPaint);
+            }
+        }
+    }
+
+    private void layoutSwiss(float sx, float sy, float unit) {
+        for (Element element : elements) {
+            element.layout = layoutFor(element.id);
+        }
+        secondsElement.visible = settings.showSeconds;
+        dateElement.visible = settings.showDate;
+        weekdayElement.visible = settings.showWeekday;
+        measureSwiss(timeElement, fitTextSize(swissTimePaint, hourMinuteText,
+                1120f * sx, 270f * sy));
+        timeElement.centerX = 640f * sx;
+        timeElement.centerY = 340f * sy;
+        if (secondsElement.visible) {
+            measureSwiss(secondsElement, 54f * unit);
+            secondsElement.centerX = 1215f * sx - secondsElement.width / 2f;
+            secondsElement.centerY = 656f * sy;
+        }
+        meridiemElement.visible = !settings.is24Hour;
+        if (meridiemElement.visible) {
+            measureSwiss(meridiemElement, 28f * unit);
+            meridiemElement.centerX = 1215f * sx - meridiemElement.width / 2f;
+            meridiemElement.centerY = (settings.showSeconds ? 600f : 656f) * sy;
+        }
+        float detailWidth = 0f;
+        int detailCount = 0;
+        if (dateElement.visible) {
+            measureSwiss(dateElement, 18f * unit);
+            detailWidth += dateElement.width;
+            detailCount++;
+        }
+        if (weekdayElement.visible) {
+            measureSwiss(weekdayElement, 18f * unit);
+            detailWidth += weekdayElement.width;
+            detailCount++;
+        }
+        if (detailCount > 1) {
+            detailWidth += 20f * sx;
+        }
+        float cursor = 1220f * sx - detailWidth;
+        if (dateElement.visible) {
+            dateElement.centerX = cursor + dateElement.width / 2f;
+            dateElement.centerY = 52f * sy;
+            cursor += dateElement.width + 20f * sx;
+        }
+        if (weekdayElement.visible) {
+            weekdayElement.centerX = cursor + weekdayElement.width / 2f;
+            weekdayElement.centerY = 52f * sy;
+        }
+        for (Element element : elements) {
+            if (element.visible && element.layout.positioned) {
+                element.centerX = element.layout.x * getWidth();
+                element.centerY = element.layout.y * getHeight();
+            }
+        }
+    }
+
+    private void measureSwiss(Element element, float size) {
+        Paint paint = element.id.equals(TIME) ? swissTimePaint : swissDetailPaint;
+        paint.setTextSize(size);
+        Paint.FontMetrics metrics = paint.getFontMetrics();
+        element.baseSize = size;
+        element.width = paint.measureText(element.id.equals(TIME) ? hourMinuteText : element.text);
+        element.height = metrics.descent - metrics.ascent;
+    }
+
+    private static void drawPresetText(Canvas canvas, String value, float x, float y, Paint paint,
+                                       int color, float size, Paint.Align align) {
+        paint.setColor(color);
+        paint.setTextSize(size);
+        paint.setTextAlign(align);
+        Paint.FontMetrics metrics = paint.getFontMetrics();
+        float baseline = y - (metrics.ascent + metrics.descent) / 2f;
+        canvas.drawText(value, x, baseline, paint);
+    }
+
     private static float fitTextSize(Paint paint, String text, float maximumWidth, float maximumHeight) {
         paint.setTextSize(100f);
         float measuredWidth = Math.max(0.01f, paint.measureText(text));
@@ -530,6 +824,20 @@ public final class ClockView extends View {
         void onElementSelected(String id);
 
         void onElementAdjusted(String id);
+    }
+
+    private static final class WideRowState {
+        final int direction;
+        final long duration;
+        String current;
+        String previous;
+        float progress = 1f;
+        ValueAnimator animator;
+
+        WideRowState(int direction, long duration) {
+            this.direction = direction;
+            this.duration = duration;
+        }
     }
 
     private static final class Element {

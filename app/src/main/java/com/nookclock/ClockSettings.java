@@ -7,6 +7,14 @@ public final class ClockSettings {
     public static final int BACKGROUND_STATIC = 0;
     public static final int BACKGROUND_SLIDESHOW = 1;
     public static final int BACKGROUND_DAY_NIGHT = 2;
+    public static final int BACKGROUND_PRESET_DEFAULT = 3;
+
+    public static final int PRESET_CLASSIC = 0;
+    public static final int PRESET_WIDE = 1;
+    public static final int PRESET_ASCII = 2;
+    public static final int PRESET_SWISS = 3;
+
+    public int presetId = PRESET_CLASSIC;
 
     public boolean is24Hour = true;
     public boolean showSeconds = false;

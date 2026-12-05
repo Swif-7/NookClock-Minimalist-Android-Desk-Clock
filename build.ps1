@@ -129,6 +129,12 @@ try {
 } finally {
     Pop-Location
 }
+Push-Location (Join-Path $projectRoot "app\src\main")
+try {
+    Invoke-Tool $jar @("uf", $unsignedApk, "assets")
+} finally {
+    Pop-Location
+}
 Invoke-Tool $zipalign @("-f", "4", $unsignedApk, $alignedApk)
 
 Write-Host "[6/6] Finalizing and verifying"
