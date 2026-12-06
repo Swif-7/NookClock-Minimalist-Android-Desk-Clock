@@ -87,10 +87,13 @@ build.cmd release
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
+app/build/outputs/apk/release/app-release.apk
 app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-Debug 使用本地调试密钥签名。Release 当前为未签名包，正式分发前需要配置独立的发布密钥并完成签名验收。
+Debug 使用本地调试密钥签名。配置正式发布签名时输出 `app-release.apk`；未配置时输出 `app-release-unsigned.apk`。
+
+正式发布签名使用本机 `.tooling/nookclock-release.keystore` 和 `.tooling/nookclock-release-signing.ps1`，两者均被 Git 忽略，不应上传或提交。其他开发者需要使用自己的发布密钥；正式分发前必须完成签名与安装验收。
 
 ## 兼容性与验证
 

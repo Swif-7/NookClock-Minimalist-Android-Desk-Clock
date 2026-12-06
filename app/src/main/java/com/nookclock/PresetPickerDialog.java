@@ -75,6 +75,7 @@ final class PresetPickerDialog extends Dialog {
             int width = Math.min(dp(940), Math.round(getContext().getResources().getDisplayMetrics().widthPixels * 0.92f));
             int height = Math.min(dp(390), Math.round(getContext().getResources().getDisplayMetrics().heightPixels * 0.86f));
             getWindow().setLayout(width, height);
+            PillStyle.hideSystemUi(getWindow());
         }
     }
 

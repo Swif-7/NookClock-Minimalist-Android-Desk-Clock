@@ -102,16 +102,17 @@ aapt2 编译和链接资源、生成 R.java
 → d8 生成 classes.dex
 → JDK jar 工具将 DEX 和 assets 加入资源 APK（统一使用 ZIP 正斜杠路径）
 → zipalign 对齐
-→ Debug 使用 apksigner 签名；Release 保留未签名
+→ Debug 使用 apksigner 签名；Release 在本机存在发布签名配置时同步签名，否则保留未签名
 → 校验签名、对齐、Manifest 和权限
 ```
 
 输出：
 
 - Debug：`app/build/outputs/apk/debug/app-debug.apk`
-- Release：`app/build/outputs/apk/release/app-release-unsigned.apk`
+- Release（配置发布签名）：`app/build/outputs/apk/release/app-release.apk`
+- Release（未配置签名）：`app/build/outputs/apk/release/app-release-unsigned.apk`
 
-Debug 密钥保存在被忽略的 `.tooling/nookclock-debug.keystore`，仅用于本地调试和安装测试。它不是正式发布密钥，不能用于生产发布。Release 签名需要在用户确定独立发布密钥后另行处理。
+Debug 密钥保存在被忽略的 `.tooling/nookclock-debug.keystore`，仅用于本地调试和安装测试，不能用于生产发布。正式发布使用独立的 `.tooling/nookclock-release.keystore`，签名密码配置位于被忽略的 `.tooling/nookclock-release-signing.ps1`。这两个文件均不得上传或提交，并需要妥善备份。
 
 整个构建过程不访问网络，不运行 Gradle 同步，不需要 AGP 的 111 个直接及间接依赖模块。
 
@@ -135,18 +136,19 @@ Debug 密钥保存在被忽略的 `.tooling/nookclock-debug.keystore`，仅用�
 | D8 DEX 生成 | 通过 |
 | ZIP 对齐 | Debug 和 Release 均通过 |
 | Debug 签名 | v1、v2、v3 均验证通过 |
+| Release 正式签名 | v1、v2、v3 均验证通过，使用独立发布密钥 |
 | Android 5.0 签名要求 | 已启用并验证 v1 JAR 签名 |
-| 包名与版本 | `com.nookclock`，versionCode 1，versionName 0.1.0 |
+| 包名与版本 | `com.nookclock`，versionCode 2，versionName 1.0.0 |
 | minSdk / targetSdk | 21 / 37 |
 | 启动 Activity | `com.nookclock.MainActivity` |
 | 权限 | `aapt2 dump permissions` 未显示任何 uses-permission |
-| Debug APK | 435,426 字节 |
-| Release 未签名 APK | 425,252 字节 |
+| Debug APK | 435,427 字节 |
+| Release 正式签名 APK | 435,426 字节 |
 
 当前构件 SHA-256：
 
-- Debug：`346873bfe99d395db443c82e33eaba2fee2fcac50dac53f2ad4c926b5ca7e862`
-- Release 未签名：`b41d6cd69b2d6e04134b8ee64bc98b945e5bb48837651c90885d30024268535d`
+- Debug：`ff0b5ac5ccaafbf8328554c67bc2fab6e69d08f95aeaad582dfc00651ace295f`
+- Release 正式签名：`9745786247c0f3791f403c86fc80b9938a2407153173152c97da55f8fc3aa1ea`
 
 当前包体已低于 1 MB 目标。上述哈希对应本次构建，后续源码或签名变化后应重新记录。
 
@@ -189,7 +191,7 @@ Debug 密钥保存在被忽略的 `.tooling/nookclock-debug.keystore`，仅用�
 - 180° 横屏翻转、更多屏幕比例和分辨率尚未覆盖。
 - 异常图片、损坏文件和超大文件的导入提示尚未实测。
 - 长时间运行的耗电、内存趋势和厂商系统后台策略尚未测试。
-- Release 未签名包仍需正式发布密钥和签名验收。
+- 布局调整过程中的常亮表现尚未完整验证，暂作为非阻塞观察项。
 
 当前结果证明 APK 可以在上述 Android 7.0 旧设备上安装并完成核心场景，但不能据此声称所有 Android 5.0 设备或所有使用场景均已验证。
 
@@ -257,8 +259,10 @@ Sony SO-02J / Android 7.0 / API 24 真机已验证：
 - 04 的炭黑默认背景和白色 Maple Mono 显示正常，自定义静态背景在冷启动后恢复，03 的原背景配置不受影响。
 - 调整模式的“复位”具有二级确认；取消不改动布局，确认后当前预设所有元素恢复自动位置和 100% 缩放，背景与显隐保持不变。
 - 使用不存在的图片 ID 模拟文件删除，未删除任何测试图片：04 回退到炭黑默认背景；切换到引用失效图片的 03 时回退到雾白默认背景，04 的静态背景配置不受影响。
+- 发布前检查修复了经典调整面板遮挡“复位”的问题，经典面板改为左上布局；预设选择与确认弹窗统一沉浸式行为，不再显示系统导航栏。
+- v1.0.0 正式签名包已在 Sony SO-02J / Android 7.0 安装验证，versionCode 2、versionName 1.0.0，ASCII 与白字预设启动显示正常，AndroidRuntime 无异常。
 - 测试期间 AndroidRuntime 无异常；此前自定义背景前台运行总 PSS 28,591 KB。
 
 01 当前试验 29% 字形底部下沉，即目标绘制高度为行高除以 `0.71`。Oxanium 静态预览中 19 的 9 最底部横画不可见，并比 33% 版本保留更多底部轮廓；真机已安装运行，AndroidRuntime 日志无异常。此比例待用户对比确认，HTML 预览与原生绘制使用相同比例。
 
-设备当前显示 02 ASCII 秒矩阵，其他预设的独立配置保留。此前测试的原始布局与背景已恢复，所有测试图片保留。Android 5.0/API 21 仍未实测，Release 仍为未签名包。
+设备当前显示 04 瑞士极简 · 白字的默认配置，已安装 v1.0.0 正式签名包。正式安装前经用户明确允许完整卸载，旧的调试应用数据未保留。Android 5.0/API 21 仍未实测；Release 正式签名已通过 v1、v2、v3 校验。

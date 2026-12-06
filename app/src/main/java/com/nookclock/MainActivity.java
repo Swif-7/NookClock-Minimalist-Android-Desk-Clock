@@ -370,7 +370,7 @@ public final class MainActivity extends Activity {
         FrameLayout.LayoutParams panelPlacement = (FrameLayout.LayoutParams) adjustmentPanel.getLayoutParams();
         panelPlacement.gravity = ClockSettings.isSwissPreset(settings.presetId)
                 || settings.presetId == ClockSettings.PRESET_ASCII
-                ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL : Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+                ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL : Gravity.TOP | Gravity.START;
         adjustmentPanel.setLayoutParams(panelPlacement);
         if (settings.presetId == ClockSettings.PRESET_ASCII) {
             adjustmentPanel.setSelected(ClockView.CONTENT, clockView.getAsciiScale());
@@ -474,13 +474,7 @@ public final class MainActivity extends Activity {
     }
 
     private void hideSystemUi() {
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        PillStyle.hideSystemUi(getWindow());
     }
 
     @Override

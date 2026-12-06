@@ -166,8 +166,34 @@ if ($Configuration -eq "debug") {
     )
     Invoke-Tool $java @("-jar", $apksignerJar, "verify", "--verbose", "--print-certs", $outputApk)
 } else {
-    $outputApk = Join-Path $outputDir "app-release-unsigned.apk"
-    Copy-Item -LiteralPath $alignedApk -Destination $outputApk -Force
+    $releaseSigningConfig = Join-Path $projectRoot ".tooling\nookclock-release-signing.ps1"
+    if (Test-Path -LiteralPath $releaseSigningConfig -PathType Leaf) {
+        . $releaseSigningConfig
+        $releaseKeystore = Join-Path $projectRoot ".tooling\nookclock-release.keystore"
+        if (-not (Test-Path -LiteralPath $releaseKeystore -PathType Leaf)) {
+            throw "Release keystore not found: $releaseKeystore"
+        }
+        if ([string]::IsNullOrWhiteSpace($env:NOOKCLOCK_RELEASE_STOREPASS) -or
+                [string]::IsNullOrWhiteSpace($env:NOOKCLOCK_RELEASE_KEYPASS)) {
+            throw "Release signing passwords are not configured"
+        }
+        $outputApk = Join-Path $outputDir "app-release.apk"
+        Invoke-Tool $java @(
+            "-jar", $apksignerJar, "sign",
+            "--ks", $releaseKeystore,
+            "--ks-pass", "env:NOOKCLOCK_RELEASE_STOREPASS",
+            "--key-pass", "env:NOOKCLOCK_RELEASE_KEYPASS",
+            "--v1-signing-enabled", "true",
+            "--v2-signing-enabled", "true",
+            "--v3-signing-enabled", "true",
+            "--out", $outputApk,
+            $alignedApk
+        )
+        Invoke-Tool $java @("-jar", $apksignerJar, "verify", "--verbose", "--print-certs", $outputApk)
+    } else {
+        $outputApk = Join-Path $outputDir "app-release-unsigned.apk"
+        Copy-Item -LiteralPath $alignedApk -Destination $outputApk -Force
+    }
 }
 
 Invoke-Tool $zipalign @("-c", "4", $outputApk)
