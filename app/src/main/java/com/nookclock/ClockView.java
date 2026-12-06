@@ -117,7 +117,7 @@ public final class ClockView extends View {
         selectionPaint.setStyle(Paint.Style.STROKE);
         selectionPaint.setStrokeWidth(1.5f * density);
         selectionPaint.setColor(PillStyle.WHITE);
-        widePaint.setTypeface(Typeface.createFromAsset(context.getAssets(), "fonts/Orbitron-Black.ttf"));
+        widePaint.setTypeface(Typeface.createFromAsset(context.getAssets(), "fonts/Oxanium-ExtraBold.ttf"));
         asciiPaint.setTypeface(Typeface.createFromAsset(context.getAssets(), "fonts/Monocraft-Black.ttf"));
         Typeface mapleMono = Typeface.createFromAsset(context.getAssets(), "fonts/MapleMono-Regular.ttf");
         swissTimePaint.setTypeface(mapleMono);
@@ -225,7 +225,7 @@ public final class ClockView extends View {
             drawAsciiMatrix(canvas);
             return;
         }
-        if (settings.presetId == ClockSettings.PRESET_SWISS) {
+        if (ClockSettings.isSwissPreset(settings.presetId)) {
             drawSwiss(canvas);
             return;
         }
@@ -388,7 +388,7 @@ public final class ClockView extends View {
     }
 
     private void drawElement(Canvas canvas, Element element) {
-        Paint paint = settings.presetId == ClockSettings.PRESET_SWISS
+        Paint paint = ClockSettings.isSwissPreset(settings.presetId)
                 ? (element.id.equals(TIME) ? swissTimePaint : swissDetailPaint)
                 : (element.id.equals(TIME) ? timePaint : detailPaint);
         float size = element.baseSize * element.layout.scale;
@@ -616,7 +616,7 @@ public final class ClockView extends View {
         widePaint.getTextBounds(value, 0, value.length(), wideTextBounds);
         float width = Math.max(1f, widePaint.measureText(value));
         float height = Math.max(1f, wideTextBounds.height());
-        float targetHeight = rowHeight / 0.55f;
+        float targetHeight = rowHeight / 0.71f;
         canvas.translate(640f, top + offset);
         canvas.scale(720f / width, targetHeight / height);
         canvas.drawText(value, 0f, -wideTextBounds.top, widePaint);
@@ -711,18 +711,24 @@ public final class ClockView extends View {
     }
 
     private void drawSwiss(Canvas canvas) {
-        canvas.drawColor(settings.backgroundMode == ClockSettings.BACKGROUND_PRESET_DEFAULT
-                ? Color.rgb(244, 244, 241) : 0xE8F4F4F1);
+        boolean light = settings.presetId == ClockSettings.PRESET_SWISS_LIGHT;
+        if (settings.backgroundMode == ClockSettings.BACKGROUND_PRESET_DEFAULT) {
+            canvas.drawColor(light ? Color.rgb(16, 16, 16) : Color.rgb(244, 244, 241));
+        }
+        int primaryColor = light ? Color.rgb(244, 244, 241) : Color.rgb(17, 17, 17);
+        int detailColor = light ? Color.rgb(138, 138, 138) : Color.rgb(85, 85, 85);
+        swissTimePaint.setColor(light ? primaryColor : Color.rgb(10, 10, 10));
+        swissDetailPaint.setColor(detailColor);
         float sx = getWidth() / 1280f;
         float sy = getHeight() / 720f;
         float unit = Math.min(sx, sy);
         dateElement.text = swissDateFormat.format(currentDate);
         drawPresetText(canvas, "NOOK / LOCAL TIME", 58f * sx, 52f * sy,
-                swissDetailPaint, Color.rgb(17, 17, 17), 18f * unit, Paint.Align.LEFT);
+                swissDetailPaint, primaryColor, 18f * unit, Paint.Align.LEFT);
         drawPresetText(canvas, "SEC", 1080f * sx, 656f * sy,
-                swissDetailPaint, Color.rgb(119, 119, 119), 16f * unit, Paint.Align.RIGHT);
+                swissDetailPaint, light ? detailColor : Color.rgb(119, 119, 119), 16f * unit, Paint.Align.RIGHT);
         layoutSwiss(sx, sy, unit);
-        selectionPaint.setColor(PillStyle.BLACK);
+        selectionPaint.setColor(light ? PillStyle.WHITE : PillStyle.BLACK);
         for (Element element : elements) {
             if (!element.visible) {
                 continue;

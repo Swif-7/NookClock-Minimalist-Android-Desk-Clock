@@ -57,7 +57,7 @@ final class PresetPickerDialog extends Dialog {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scrollView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        for (int id = 0; id <= 3; id++) {
+        for (int id = 0; id <= ClockSettings.PRESET_SWISS_LIGHT; id++) {
             row.addView(createCard(id));
         }
         setContentView(root);
@@ -153,7 +153,7 @@ final class PresetPickerDialog extends Dialog {
         if (id == ClockSettings.PRESET_ASCII) {
             return "ASCII 秒矩阵";
         }
-        if (id == ClockSettings.PRESET_SWISS) {
+        if (ClockSettings.isSwissPreset(id)) {
             return "瑞士极简";
         }
         return "经典时钟";
@@ -161,12 +161,15 @@ final class PresetPickerDialog extends Dialog {
 
     private static String presetDetail(int id) {
         if (id == ClockSettings.PRESET_WIDE) {
-            return "Orbitron · 固定布局";
+            return "Oxanium · 固定布局";
         }
         if (id == ClockSettings.PRESET_ASCII) {
             return "Monocraft · 固定布局";
         }
-        if (id == ClockSettings.PRESET_SWISS) {
+        if (id == ClockSettings.PRESET_SWISS_LIGHT) {
+            return "瑞士极简 · 白字";
+        }
+        if (ClockSettings.isSwissPreset(id)) {
             return "Maple Mono · 可调整";
         }
         return "系统字体 · 可调整";

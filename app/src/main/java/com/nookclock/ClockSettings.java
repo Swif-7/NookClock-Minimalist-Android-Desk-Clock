@@ -15,6 +15,11 @@ public final class ClockSettings {
     public static final int PRESET_SWISS = 3;
 
     public int presetId = PRESET_CLASSIC;
+    public static final int PRESET_SWISS_LIGHT = 4;
+
+    public static boolean isSwissPreset(int id) {
+        return id == PRESET_SWISS || id == PRESET_SWISS_LIGHT;
+    }
 
     public boolean is24Hour = true;
     public boolean showSeconds = false;

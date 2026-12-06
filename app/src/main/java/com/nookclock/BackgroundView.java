@@ -267,7 +267,9 @@ public final class BackgroundView extends View {
                 (bitmapWidth + visibleWidth) / 2, (bitmapHeight + visibleHeight) / 2);
         destinationRect.set(0, 0, getWidth(), getHeight());
         canvas.drawBitmap(bitmap, sourceRect, destinationRect, bitmapPaint);
-        canvas.drawColor(0x14000000);
+        if (!ClockSettings.isSwissPreset(settings.presetId)) {
+            canvas.drawColor(0x14000000);
+        }
     }
 
     private void recycleCurrent() {

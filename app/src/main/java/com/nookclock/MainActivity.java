@@ -275,7 +275,7 @@ public final class MainActivity extends Activity {
         applyWindowSettings();
         if (adjustButton != null) {
             boolean adjustable = settings.presetId == ClockSettings.PRESET_CLASSIC
-                    || settings.presetId == ClockSettings.PRESET_SWISS;
+                    || ClockSettings.isSwissPreset(settings.presetId);
             adjustButton.setEnabled(adjustable);
             adjustButton.setAlpha(adjustable ? 0.94f : 0.4f);
         }
@@ -323,12 +323,12 @@ public final class MainActivity extends Activity {
         hideChrome();
         clockView.setAdjustmentMode(true);
         FrameLayout.LayoutParams actionPlacement = (FrameLayout.LayoutParams) adjustmentActions.getLayoutParams();
-        actionPlacement.gravity = settings.presetId == ClockSettings.PRESET_SWISS
+        actionPlacement.gravity = ClockSettings.isSwissPreset(settings.presetId)
                 ? Gravity.TOP | Gravity.START : Gravity.TOP | Gravity.END;
         adjustmentActions.setLayoutParams(actionPlacement);
         adjustmentActions.setVisibility(View.VISIBLE);
         FrameLayout.LayoutParams panelPlacement = (FrameLayout.LayoutParams) adjustmentPanel.getLayoutParams();
-        panelPlacement.gravity = settings.presetId == ClockSettings.PRESET_SWISS
+        panelPlacement.gravity = ClockSettings.isSwissPreset(settings.presetId)
                 ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL : Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         adjustmentPanel.setLayoutParams(panelPlacement);
         adjustmentPanel.clearSelection();
