@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.Paint;
 import android.graphics.Typeface;
@@ -14,6 +15,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -92,7 +94,15 @@ final class PresetPickerDialog extends Dialog {
         });
 
         ImageView image = new ImageView(getContext());
-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setBackgroundColor(Color.BLACK);
+        image.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(6));
+            }
+        });
+        image.setClipToOutline(true);
         image.setImageBitmap(id == 0 ? createClassicPreview() : loadPreview(id));
         card.addView(image, new LinearLayout.LayoutParams(dp(200), dp(112)));
 
@@ -153,6 +163,9 @@ final class PresetPickerDialog extends Dialog {
         if (id == ClockSettings.PRESET_ASCII) {
             return "ASCII 秒矩阵";
         }
+        if (id == ClockSettings.PRESET_SWISS_LIGHT) {
+            return "瑞士极简 · 白字";
+        }
         if (ClockSettings.isSwissPreset(id)) {
             return "瑞士极简";
         }
@@ -165,9 +178,6 @@ final class PresetPickerDialog extends Dialog {
         }
         if (id == ClockSettings.PRESET_ASCII) {
             return "Monocraft · 固定布局";
-        }
-        if (id == ClockSettings.PRESET_SWISS_LIGHT) {
-            return "瑞士极简 · 白字";
         }
         if (ClockSettings.isSwissPreset(id)) {
             return "Maple Mono · 可调整";

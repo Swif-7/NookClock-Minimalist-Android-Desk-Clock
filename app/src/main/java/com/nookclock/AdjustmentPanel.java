@@ -37,8 +37,10 @@ final class AdjustmentPanel extends FrameLayout {
         label.setTextSize(15f);
         label.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         label.setSingleLine(true);
+        int labelInset = PillStyle.dp(context, 8);
+        label.setPadding(labelInset, 0, labelInset, 0);
         content.addView(label, new LinearLayout.LayoutParams(
-                PillStyle.dp(context, 128), LayoutParams.WRAP_CONTENT));
+                PillStyle.dp(context, 144), LayoutParams.WRAP_CONTENT));
 
         decrease = createStepButton("−");
         decrease.setOnClickListener(new OnClickListener() {
