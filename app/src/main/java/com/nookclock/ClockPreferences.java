@@ -7,7 +7,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 
 public final class ClockPreferences {
-    private static final int CONFIG_VERSION = 3;
+    private static final int CONFIG_VERSION = 4;
     private static final String FILE_NAME = "nook_clock";
 
     private final SharedPreferences preferences;
@@ -44,6 +44,7 @@ public final class ClockPreferences {
         settings.alignment = clamp(preferences.getInt(readPrefix + "alignment", settings.alignment), 0, 2);
         settings.keepScreenOn = preferences.getBoolean(readPrefix + "keep_screen_on", settings.keepScreenOn);
         settings.brightness = clamp(preferences.getFloat(readPrefix + "brightness", settings.brightness), 0.05f, 1f);
+        settings.asciiScale = clamp(preferences.getFloat(readPrefix + "ascii_scale", settings.asciiScale), 0.5f, 2.5f);
 
         loadLayout(settings.timeLayout, "time", readPrefix);
         loadLayout(settings.secondsLayout, "seconds", readPrefix);
@@ -97,6 +98,7 @@ public final class ClockPreferences {
                 .putInt(prefix + "alignment", settings.alignment)
                 .putBoolean(prefix + "keep_screen_on", settings.keepScreenOn)
                 .putFloat(prefix + "brightness", settings.brightness)
+                .putFloat(prefix + "ascii_scale", settings.asciiScale)
                 .putInt(prefix + "background_mode", settings.backgroundMode)
                 .putString(prefix + "static_background", settings.staticBackgroundId)
                 .putString(prefix + "slideshow_ids", ids.toString())

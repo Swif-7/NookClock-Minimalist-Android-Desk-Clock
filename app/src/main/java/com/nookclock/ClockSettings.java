@@ -32,6 +32,7 @@ public final class ClockSettings {
     public int alignment = 1;
     public boolean keepScreenOn = true;
     public float brightness = 0.65f;
+    public float asciiScale = 1f;
 
     public final ClockElementLayout timeLayout = new ClockElementLayout();
     public final ClockElementLayout secondsLayout = new ClockElementLayout();

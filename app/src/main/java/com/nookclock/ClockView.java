@@ -19,6 +19,7 @@ import java.util.Date;
 import java.util.Locale;
 
 public final class ClockView extends View {
+    public static final String CONTENT = "content";
     public static final String TIME = "time";
     public static final String SECONDS = "seconds";
     public static final String MERIDIEM = "meridiem";
@@ -158,9 +159,21 @@ public final class ClockView extends View {
         return layoutFor(id).scale;
     }
 
+    public float getAsciiScale() {
+        return settings.asciiScale;
+    }
+
+    public void setAsciiScale(float scale) {
+        settings.asciiScale = Math.max(0.5f, Math.min(2.5f, scale));
+        invalidate();
+    }
+
     public void resetLayout() {
         dragging = false;
         selectedElement = null;
+        if (settings.presetId == ClockSettings.PRESET_ASCII) {
+            settings.asciiScale = 1f;
+        }
         for (Element element : elements) {
             layoutFor(element.id).reset();
         }
@@ -451,7 +464,7 @@ public final class ClockView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (!adjustmentMode) {
+        if (!adjustmentMode || settings.presetId == ClockSettings.PRESET_ASCII) {
             return super.onTouchEvent(event);
         }
         switch (event.getActionMasked()) {
@@ -551,6 +564,9 @@ public final class ClockView extends View {
     }
 
     public static String elementName(String id) {
+        if (CONTENT.equals(id)) {
+            return "整体";
+        }
         if (TIME.equals(id)) {
             return "时间";
         }
@@ -697,6 +713,7 @@ public final class ClockView extends View {
                 ? Color.rgb(16, 16, 16) : 0xDD101010);
         canvas.save();
         canvas.scale(getWidth() / 1280f, getHeight() / 720f);
+        canvas.scale(settings.asciiScale, settings.asciiScale, 640f, 360f);
         String digits = hourText + minuteText;
         int second = Integer.parseInt(secondsElement.text);
         for (int col = 0; col < 12; col++) {

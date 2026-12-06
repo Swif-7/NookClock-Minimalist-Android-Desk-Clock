@@ -167,7 +167,11 @@ public final class MainActivity extends Activity {
         adjustmentPanel = new AdjustmentPanel(this, new AdjustmentPanel.Callback() {
             @Override
             public void onSizeChanged(String id, float scale, boolean save) {
-                clockView.setElementScale(id, scale);
+                if (ClockView.CONTENT.equals(id)) {
+                    clockView.setAsciiScale(scale);
+                } else {
+                    clockView.setElementScale(id, scale);
+                }
                 if (save) {
                     preferences.save(settings);
                 }
@@ -288,6 +292,7 @@ public final class MainActivity extends Activity {
         applyWindowSettings();
         if (adjustButton != null) {
             boolean adjustable = settings.presetId == ClockSettings.PRESET_CLASSIC
+                    || settings.presetId == ClockSettings.PRESET_ASCII
                     || ClockSettings.isSwissPreset(settings.presetId);
             adjustButton.setEnabled(adjustable);
             adjustButton.setAlpha(adjustable ? 0.94f : 0.4f);
@@ -334,11 +339,17 @@ public final class MainActivity extends Activity {
     private void confirmResetLayout() {
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("复位当前布局？")
-                .setMessage("将当前预设所有元素的位置和缩放恢复默认，背景和显示开关保持不变。")
+                .setMessage(settings.presetId == ClockSettings.PRESET_ASCII
+                        ? "将矩阵整体大小恢复为 100%，背景和显示开关保持不变。"
+                        : "将当前预设所有元素的位置和缩放恢复默认，背景和显示开关保持不变。")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("复位", (confirm, which) -> {
                     clockView.resetLayout();
-                    adjustmentPanel.clearSelection();
+                    if (settings.presetId == ClockSettings.PRESET_ASCII) {
+                        adjustmentPanel.setSelected(ClockView.CONTENT, clockView.getAsciiScale());
+                    } else {
+                        adjustmentPanel.clearSelection();
+                    }
                     preferences.save(settings);
                     PillStyle.showToast(this, "已复位当前预设布局", Toast.LENGTH_SHORT);
                 })
@@ -358,9 +369,14 @@ public final class MainActivity extends Activity {
         adjustmentActions.setVisibility(View.VISIBLE);
         FrameLayout.LayoutParams panelPlacement = (FrameLayout.LayoutParams) adjustmentPanel.getLayoutParams();
         panelPlacement.gravity = ClockSettings.isSwissPreset(settings.presetId)
+                || settings.presetId == ClockSettings.PRESET_ASCII
                 ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL : Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         adjustmentPanel.setLayoutParams(panelPlacement);
-        adjustmentPanel.clearSelection();
+        if (settings.presetId == ClockSettings.PRESET_ASCII) {
+            adjustmentPanel.setSelected(ClockView.CONTENT, clockView.getAsciiScale());
+        } else {
+            adjustmentPanel.clearSelection();
+        }
         adjustmentPanel.setVisibility(View.VISIBLE);
     }
 
