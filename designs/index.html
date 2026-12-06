@@ -6,10 +6,10 @@
 <title>NookClock · 时钟预设选型</title>
 <style>
 @font-face {
-  font-family: "Nook Orbitron";
-  src: url("../third party-font/Orbitron/static/Orbitron-Black.ttf") format("truetype");
+  font-family: "Nook Oxanium";
+  src: url("../third party-font/Oxanium/static/Oxanium-ExtraBold.ttf") format("truetype");
   font-style: normal;
-  font-weight: 900;
+  font-weight: 800;
   font-display: swap;
 }
 @font-face {
@@ -77,7 +77,7 @@ button.primary:hover { background: #ddd; }
     <div class="preview-meta">
       <div class="preview-title"><h2 id="previewName"></h2><p id="previewDescription"></p></div>
       <div class="actions">
-        <button id="previous" aria-label="上一款">←</button><button id="next" aria-label="下一款">→</button>
+        <button id="swissVariant" hidden>白字版</button><button id="previous" aria-label="上一款">←</button><button id="next" aria-label="下一款">→</button>
         <button id="download" class="primary">导出 PNG</button><button id="close">关闭</button>
       </div>
     </div>
@@ -90,13 +90,13 @@ const LIGHT = '"Segoe UI Light", "Helvetica Neue", Arial, sans-serif';
 const MONO = '"Cascadia Mono", Consolas, "Liberation Mono", monospace';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const WIDE = '"Arial Black", "Segoe UI Black", Arial, sans-serif';
-const ORBITRON = '"Nook Orbitron", "Arial Black", Arial, sans-serif';
+const OXANIUM = '"Nook Oxanium", "Arial Black", Arial, sans-serif';
 const MONOCRAFT = '"Nook Monocraft", Consolas, monospace';
 const MAPLE_MONO = '"Nook Maple Mono", "Microsoft YaHei", sans-serif';
 const presets = [
-  {id:1,name:'宽体堆叠',kind:'参考 01',bg:'暖灰 #E8E8E4',description:'本地 Orbitron Black 顶满三行并裁掉底部 45%，小时和秒向下滚动、分钟向上滚动。'},
+  {id:1,name:'宽体堆叠',kind:'参考 01',bg:'暖灰 #E8E8E4',description:'本地 Oxanium ExtraBold 顶满三行并裁掉底部 29%，小时和秒向下滚动、分钟向上滚动。'},
   {id:2,name:'ASCII 秒矩阵',kind:'参考 02',bg:'炭黑 #101010',description:'Monocraft Black 组成 5×12 矩阵，白点构成当前时分，橙色单元逐秒跳转。'},
-  {id:3,name:'瑞士极简',kind:'原创',bg:'雾白 #F4F4F1',description:'Maple Mono 大数字、非对称日期和极小秒数，保留最大面积留白。'},
+  {id:3,name:'瑞士极简',kind:'原创',bg:'雾白 #F4F4F1',description:'Maple Mono 大数字、非对称日期和极小秒数，支持白字版本；自定义背景无遮盖。'},
   {id:4,name:'翻页卡片',kind:'原创',bg:'纯黑 #111111',description:'每位数字都有独立翻页卡，中央细线模拟机械翻页钟。'},
   {id:5,name:'点阵 LED',kind:'原创',bg:'黑色 #050505',description:'5×7 圆点像素组成时分秒，低亮未点亮单元保留屏幕纹理。'},
   {id:6,name:'滚动里程',kind:'原创',bg:'纸白 #F2F2EF',description:'每位数字带前后值的滚动刻度感，像机械里程表。'},
@@ -173,8 +173,8 @@ const wideStackRows=[
 function resetWideStack(p){wideStackRows.forEach(row=>{row.current=p[row.key];row.previous=null;row.start=0;});}
 function drawWideNumber(ctx,value,rowIndex,color,offset=0){
   const rowHeight=240,fontSize=320,top=rowIndex*rowHeight;ctx.save();ctx.beginPath();ctx.rect(0,top,1280,rowHeight);ctx.clip();
-  font(ctx,fontSize,ORBITRON,900);const metrics=ctx.measureText(value);const ascent=metrics.actualBoundingBoxAscent||fontSize*.76;const descent=metrics.actualBoundingBoxDescent||fontSize*.04;
-  const targetHeight=rowHeight/.55;const yScale=targetHeight/(ascent+descent);const xScale=720/Math.max(1,metrics.width);
+  font(ctx,fontSize,OXANIUM,800);const metrics=ctx.measureText(value);const ascent=metrics.actualBoundingBoxAscent||fontSize*.76;const descent=metrics.actualBoundingBoxDescent||fontSize*.04;
+  const targetHeight=rowHeight/.71;const yScale=targetHeight/(ascent+descent);const xScale=720/Math.max(1,metrics.width);
   ctx.translate(640,top+offset);ctx.scale(xScale,yScale);ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(value,0,ascent);ctx.restore();
 }
 function drawWideStack(ctx,p,animate=false) {
@@ -202,17 +202,19 @@ function drawAsciiMatrix(ctx,p) {
 }
 const renderers={1:drawWideStack,2:drawAsciiMatrix};
 
-function drawSwiss(ctx,p) {
-  background(ctx,'#f4f4f1'); text(ctx,'NOOK / LOCAL TIME',58,52,18,'#111',{family:MAPLE_MONO,align:'left'});
-  text(ctx,`${p.year}.${String(p.month).padStart(2,'0')}.${String(p.day).padStart(2,'0')}  ${p.week}`,1220,52,18,'#555',{family:MAPLE_MONO,align:'right'});
-  const value=`${p.h}:${p.m}`; const size=fit(ctx,value,1120,270,MAPLE_MONO,400); text(ctx,value,640,340,size,'#0a0a0a',{family:MAPLE_MONO,weight:400});
-  text(ctx,p.s,1215,656,54,'#111',{family:MAPLE_MONO,align:'right'}); text(ctx,'SEC',1080,656,16,'#777',{family:MAPLE_MONO,align:'right'});
+let swissLight=false;
+function drawSwiss(ctx,p,light=false) {
+  const primary=light?'#f4f4f1':'#111',secondary=light?'#8a8a8a':'#555';
+  background(ctx,light?'#101010':'#f4f4f1'); text(ctx,'NOOK / LOCAL TIME',58,52,18,primary,{family:MAPLE_MONO,align:'left'});
+  text(ctx,`${p.year}.${String(p.month).padStart(2,'0')}.${String(p.day).padStart(2,'0')}  ${p.week}`,1220,52,18,secondary,{family:MAPLE_MONO,align:'right'});
+  const value=`${p.h}:${p.m}`; const size=fit(ctx,value,1120,270,MAPLE_MONO,400); text(ctx,value,640,340,size,light?primary:'#0a0a0a',{family:MAPLE_MONO,weight:400});
+  text(ctx,p.s,1215,656,54,primary,{family:MAPLE_MONO,align:'right'}); text(ctx,'SEC',1080,656,16,light?secondary:'#777',{family:MAPLE_MONO,align:'right'});
 }
 function flipDigit(ctx,digit,x,y,w,h) {
   fillRound(ctx,x,y,w,h,20,'#242424'); line(ctx,x+8,y+h/2,x+w-8,y+h/2,'#111',3);
   text(ctx,digit,x+w/2,y+h/2+4,h*.7,'#f4f4f0',{family:MONO,weight:600});
 }
-renderers[3]=drawSwiss;
+renderers[3]=(ctx,p)=>drawSwiss(ctx,p,swissLight);
 renderers[4]=(ctx,p)=>{
   background(ctx,'#111'); const chars=(p.h+p.m).split(''); const w=210,h=280,gap=24,start=162;
   chars.forEach((d,i)=>flipDigit(ctx,d,start+i*(w+gap),180,w,h));
@@ -345,7 +347,7 @@ presets.forEach(preset=>{
   card.append(shot,meta);grid.appendChild(card);renderPreset(canvas.getContext('2d'),preset.id,demo);
   card.addEventListener('click',()=>openPreview(preset.id));card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openPreview(preset.id);}});
 });
-if(document.fonts){Promise.all([document.fonts.load('900 32px "Nook Orbitron"'),document.fonts.load('900 32px "Nook Monocraft"'),document.fonts.load('400 32px "Nook Maple Mono"')]).then(()=>{thumbnailCanvases.forEach((canvas,id)=>renderPreset(canvas.getContext('2d'),id,demo));}).catch(error=>console.warn('Preset font preview fallback',error));}
+if(document.fonts){Promise.all([document.fonts.load('800 32px "Nook Oxanium"'),document.fonts.load('900 32px "Nook Monocraft"'),document.fonts.load('400 32px "Nook Maple Mono"')]).then(()=>{thumbnailCanvases.forEach((canvas,id)=>renderPreset(canvas.getContext('2d'),id,demo));}).catch(error=>console.warn('Preset font preview fallback',error));}
 const modal=document.getElementById('modal');const previewCanvas=document.getElementById('preview');const previewCtx=previewCanvas.getContext('2d');let activeId=1,timer=null,animationFrame=null,previewRunning=false;
 function drawLive(){renderPreset(previewCtx,activeId,new Date(),true);}
 function stopPreviewLoop(){clearInterval(timer);timer=null;if(animationFrame!==null)cancelAnimationFrame(animationFrame);animationFrame=null;previewRunning=false;}
@@ -354,8 +356,9 @@ function startPreviewLoop(){
   if(activeId===1){resetWideStack(parts(new Date()));const frame=()=>{if(!previewRunning||activeId!==1)return;drawLive();animationFrame=requestAnimationFrame(frame);};frame();}
   else{drawLive();timer=setInterval(drawLive,1000);}
 }
-function openPreview(id){activeId=id;const preset=presets[id-1];document.getElementById('previewName').textContent=`${String(id).padStart(2,'0')} / ${preset.name}`;document.getElementById('previewDescription').textContent=`${preset.description}  默认背景：${preset.bg}`;modal.hidden=false;startPreviewLoop();document.getElementById('close').focus();}
+function openPreview(id){activeId=id;const preset=presets[id-1];document.getElementById('previewName').textContent=`${String(id).padStart(2,'0')} / ${preset.name}`;document.getElementById('previewDescription').textContent=`${preset.description}  默认背景：${preset.bg}`;swissLight=false;const variantButton=document.getElementById('swissVariant');variantButton.hidden=id!==3;variantButton.textContent='白字版';modal.hidden=false;startPreviewLoop();document.getElementById('close').focus();}
 function closePreview(){modal.hidden=true;stopPreviewLoop();}
+document.getElementById('swissVariant').addEventListener('click',()=>{swissLight=!swissLight;document.getElementById('swissVariant').textContent=swissLight?'黑字版':'白字版';document.getElementById('previewName').textContent=`03 / 瑞士极简${swissLight?' · 白字':''}`;document.getElementById('previewDescription').textContent=`${presets[2].description}  默认背景：${swissLight?'炭黑 #101010':'雾白 #F4F4F1'}`;drawLive();});
 function move(delta){openPreview((activeId-1+delta+presets.length)%presets.length+1);}
 document.getElementById('close').addEventListener('click',closePreview);document.getElementById('previous').addEventListener('click',()=>move(-1));document.getElementById('next').addEventListener('click',()=>move(1));
 document.getElementById('download').addEventListener('click',()=>{const link=document.createElement('a');link.download=`nookclock-preset-${String(activeId).padStart(2,'0')}.png`;link.href=previewCanvas.toDataURL('image/png');link.click();});
