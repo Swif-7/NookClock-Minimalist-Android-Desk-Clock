@@ -32,6 +32,7 @@ public final class SettingsPanel extends FrameLayout {
     private final Map<String, Boolean> slideshowStates = new HashMap<>();
 
     private LinearLayout backgroundOptions;
+    private PillSpinner backgroundModeSpinner;
     private Button importButton;
     private boolean building;
     private boolean importing;
@@ -171,7 +172,7 @@ public final class SettingsPanel extends FrameLayout {
         int selectedBackground = hasPresetBackground
                 ? (settings.backgroundMode == ClockSettings.BACKGROUND_PRESET_DEFAULT ? 0 : settings.backgroundMode + 1)
                 : settings.backgroundMode;
-        addSpinner(backgroundSection, "模式", backgroundModes, selectedBackground, new SelectionCallback() {
+        LinearLayout backgroundModeRow = addSpinner(backgroundSection, "模式", backgroundModes, selectedBackground, new SelectionCallback() {
                     @Override
                     public void onSelected(int index) {
                         SettingsPanel.this.settings.backgroundMode = hasPresetBackground
@@ -180,6 +181,7 @@ public final class SettingsPanel extends FrameLayout {
                         notifyChanged();
                     }
                 });
+        backgroundModeSpinner = (PillSpinner) backgroundModeRow.getChildAt(1);
         backgroundOptions = new LinearLayout(context);
         backgroundOptions.setOrientation(LinearLayout.VERTICAL);
         backgroundSection.addView(backgroundOptions, new LinearLayout.LayoutParams(
@@ -239,6 +241,13 @@ public final class SettingsPanel extends FrameLayout {
         }
         boolean wasBuilding = building;
         building = true;
+        if (backgroundModeSpinner != null) {
+            int selected = settings.presetId == ClockSettings.PRESET_CLASSIC
+                    ? settings.backgroundMode
+                    : (settings.backgroundMode == ClockSettings.BACKGROUND_PRESET_DEFAULT
+                            ? 0 : settings.backgroundMode + 1);
+            backgroundModeSpinner.setSelection(selected);
+        }
         backgroundOptions.removeAllViews();
         final List<BackgroundStore.BackgroundItem> items = store.getItems();
 
@@ -433,7 +442,10 @@ public final class SettingsPanel extends FrameLayout {
     }
 
     private void removeSelection(String id) {
-        if (id.equals(settings.staticBackgroundId)) {
+        boolean staticRemoved = id.equals(settings.staticBackgroundId);
+        boolean dayNightRemoved = id.equals(settings.dayBackgroundId)
+                || id.equals(settings.nightBackgroundId);
+        if (staticRemoved) {
             settings.staticBackgroundId = "";
         }
         if (id.equals(settings.dayBackgroundId)) {
@@ -442,7 +454,14 @@ public final class SettingsPanel extends FrameLayout {
         if (id.equals(settings.nightBackgroundId)) {
             settings.nightBackgroundId = "";
         }
-        settings.slideshowIds.remove(id);
+        boolean slideshowRemoved = settings.slideshowIds.remove(id);
+        if (settings.presetId != ClockSettings.PRESET_CLASSIC
+                && ((settings.backgroundMode == ClockSettings.BACKGROUND_STATIC && staticRemoved)
+                || (settings.backgroundMode == ClockSettings.BACKGROUND_SLIDESHOW
+                        && slideshowRemoved && settings.slideshowIds.isEmpty())
+                || (settings.backgroundMode == ClockSettings.BACKGROUND_DAY_NIGHT && dayNightRemoved))) {
+            settings.backgroundMode = ClockSettings.BACKGROUND_PRESET_DEFAULT;
+        }
     }
 
     private LinearLayout createSection(LinearLayout parent, String text) {

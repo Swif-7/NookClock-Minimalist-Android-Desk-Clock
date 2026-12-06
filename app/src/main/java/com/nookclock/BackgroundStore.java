@@ -18,7 +18,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 public final class BackgroundStore {
@@ -56,6 +58,14 @@ public final class BackgroundStore {
         } catch (JSONException ignored) {
         }
         return items;
+    }
+
+    public Set<String> getAvailableIds() {
+        Set<String> ids = new HashSet<>();
+        for (BackgroundItem item : getItems()) {
+            ids.add(item.id);
+        }
+        return ids;
     }
 
     public ImportResult importImages(ContentResolver resolver, List<Uri> uris) {

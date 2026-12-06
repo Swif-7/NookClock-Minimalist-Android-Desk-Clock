@@ -11,11 +11,13 @@ public final class ClockPreferences {
     private static final String FILE_NAME = "nook_clock";
 
     private final SharedPreferences preferences;
+    private final BackgroundStore backgroundStore;
     private int presetId;
     private String prefix = "";
 
-    public ClockPreferences(Context context) {
+    public ClockPreferences(Context context, BackgroundStore backgroundStore) {
         preferences = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE);
+        this.backgroundStore = backgroundStore;
     }
 
     public ClockSettings load() {
@@ -68,6 +70,9 @@ public final class ClockPreferences {
                 }
             }
         } catch (JSONException ignored) {
+        }
+        if (settings.resolveMissingBackgrounds(backgroundStore.getAvailableIds())) {
+            save(settings);
         }
         return settings;
     }

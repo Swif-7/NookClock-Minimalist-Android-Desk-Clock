@@ -1,6 +1,7 @@
 package com.nookclock;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
@@ -59,8 +60,8 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         configureWindow();
-        preferences = new ClockPreferences(this);
         backgroundStore = new BackgroundStore(this);
+        preferences = new ClockPreferences(this, backgroundStore);
         settings = preferences.load();
 
         root = new FrameLayout(this);
@@ -139,6 +140,14 @@ public final class MainActivity extends Activity {
 
         adjustmentActions = new LinearLayout(this);
         adjustmentActions.setOrientation(LinearLayout.HORIZONTAL);
+        Button resetAdjustment = createChromeButton("复位");
+        resetAdjustment.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                confirmResetLayout();
+            }
+        });
+        adjustmentActions.addView(resetAdjustment);
         Button finishAdjustment = createChromeButton("完成");
         PillStyle.styleButton(finishAdjustment, true);
         finishAdjustment.setOnClickListener(new View.OnClickListener() {
@@ -270,6 +279,10 @@ public final class MainActivity extends Activity {
     }
 
     private void applySettings() {
+        if (settings.backgroundMode != ClockSettings.BACKGROUND_PRESET_DEFAULT
+                && settings.resolveMissingBackgrounds(backgroundStore.getAvailableIds())) {
+            preferences.save(settings);
+        }
         clockView.configure(settings);
         backgroundView.configure(settings);
         applyWindowSettings();
@@ -316,6 +329,22 @@ public final class MainActivity extends Activity {
     private void closeSettings() {
         settingsPanel.setVisibility(View.GONE);
         showChrome();
+    }
+
+    private void confirmResetLayout() {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("复位当前布局？")
+                .setMessage("将当前预设所有元素的位置和缩放恢复默认，背景和显示开关保持不变。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("复位", (confirm, which) -> {
+                    clockView.resetLayout();
+                    adjustmentPanel.clearSelection();
+                    preferences.save(settings);
+                    PillStyle.showToast(this, "已复位当前预设布局", Toast.LENGTH_SHORT);
+                })
+                .create();
+        dialog.show();
+        PillStyle.styleDialog(dialog);
     }
 
     private void enterAdjustmentMode() {

@@ -158,6 +158,15 @@ public final class ClockView extends View {
         return layoutFor(id).scale;
     }
 
+    public void resetLayout() {
+        dragging = false;
+        selectedElement = null;
+        for (Element element : elements) {
+            layoutFor(element.id).reset();
+        }
+        invalidate();
+    }
+
     public void setElementScale(String id, float scale) {
         ClockElementLayout layout = layoutFor(id);
         layout.scale = Math.max(0.5f, Math.min(2.5f, scale));
