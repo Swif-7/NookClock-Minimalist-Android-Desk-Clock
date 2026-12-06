@@ -704,18 +704,17 @@ public final class ClockView extends View {
                 int value = col * 5 + row;
                 int digit = digits.charAt(col / 3) - '0';
                 boolean lit = MATRIX_DIGITS[digit][row].charAt(col % 3) == '1';
-                int groupGap = (col / 3) * 16;
-                float x = 171f + col * 78f + groupGap;
-                float y = 185f + row * 70f;
+                int groupGap = (col / 3) * 8 + (col >= 6 ? 20 : 0);
+                float x = 277f + col * 62f + groupGap;
+                float y = 248f + row * 56f;
                 int color = value == second ? Color.rgb(255, 138, 24)
                         : lit ? Color.rgb(239, 239, 236) : Color.rgb(48, 48, 48);
                 String label = value < 10 ? "0" + value : String.valueOf(value);
                 drawPresetText(canvas, label, x, y, asciiPaint, color, 34f, Paint.Align.CENTER);
             }
         }
-        presetLinePaint.setColor(Color.rgb(232, 232, 228));
-        presetLinePaint.setStrokeWidth(3f);
-        canvas.drawLine(650f, 142f, 650f, 548f, presetLinePaint);
+        drawPresetText(canvas, ":", 640f, 360f, asciiPaint,
+                Color.rgb(133, 133, 129), 44f, Paint.Align.CENTER);
         canvas.restore();
     }
 

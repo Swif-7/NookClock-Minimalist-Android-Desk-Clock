@@ -95,7 +95,7 @@ const MONOCRAFT = '"Nook Monocraft", Consolas, monospace';
 const MAPLE_MONO = '"Nook Maple Mono", "Microsoft YaHei", sans-serif';
 const presets = [
   {id:1,name:'宽体堆叠',kind:'参考 01',bg:'暖灰 #E8E8E4',description:'本地 Oxanium ExtraBold 顶满三行并裁掉底部 29%，小时和秒向下滚动、分钟向上滚动。'},
-  {id:2,name:'ASCII 秒矩阵',kind:'参考 02',bg:'炭黑 #101010',description:'Monocraft Black 组成 5×12 矩阵，白点构成当前时分，橙色单元逐秒跳转。'},
+  {id:2,name:'ASCII 秒矩阵',kind:'参考 02',bg:'炭黑 #101010',description:'Monocraft Black 组成紧凑 5×12 矩阵，白点构成当前时分，冒号分隔，橙色单元逐秒跳转。'},
   {id:3,name:'瑞士极简',kind:'原创',bg:'雾白 #F4F4F1',description:'Maple Mono 大数字、非对称日期和极小秒数，支持白字版本；自定义背景无遮盖。'},
   {id:4,name:'翻页卡片',kind:'原创',bg:'纯黑 #111111',description:'每位数字都有独立翻页卡，中央细线模拟机械翻页钟。'},
   {id:5,name:'点阵 LED',kind:'原创',bg:'黑色 #050505',description:'5×7 圆点像素组成时分秒，低亮未点亮单元保留屏幕纹理。'},
@@ -192,13 +192,13 @@ function drawWideStack(ctx,p,animate=false) {
 }
 function drawAsciiMatrix(ctx,p) {
   background(ctx,'#101010');
-  const digits=(p.h+p.m).split(''); const second=Number(p.s); const cellW=78,cellH=70,startX=171,startY=185;
+  const digits=(p.h+p.m).split(''); const second=Number(p.s); const cellW=62,cellH=56,startX=277,startY=248;
   for(let col=0;col<12;col++) for(let row=0;row<5;row++) {
     const value=col*5+row; const digitIndex=Math.floor(col/3); const lit=DIGITS_3X5[digits[digitIndex]][row][col%3]==='1';
-    const active=value===second; const groupGap=Math.floor(col/3)*16; const x=startX+col*cellW+groupGap,y=startY+row*cellH;
+    const active=value===second; const groupGap=Math.floor(col/3)*8+(col>=6?20:0); const x=startX+col*cellW+groupGap,y=startY+row*cellH;
     text(ctx,String(value).padStart(2,'0'),x,y,34,active?'#ff8a18':lit?'#efefec':'#303030',{family:MONOCRAFT,weight:900});
   }
-  line(ctx,650,142,650,548,'#e8e8e4',3);
+  text(ctx,':',640,360,44,'#858581',{family:MONOCRAFT,weight:900});
 }
 const renderers={1:drawWideStack,2:drawAsciiMatrix};
 
